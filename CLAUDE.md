@@ -74,6 +74,7 @@ Project: GPL-3.0-or-later. Runtime deps (system tools, not bundled): Plasma/Qt (
 upower CLI (device data), `/sys/class/power_supply/*/status`, sqlite3 CLI, ffmpeg, Python scientific stack.
 
 ## Recent Changes
+- 2026-12-18 (v1.50): `showTimeLeft` now defaults to true, so discharge times show and learning starts for new installs. Existing users keep whatever they have saved.
 - 2026-12-18: Added README screenshots in pictures/. Published to GitHub as DuckersMcQuack/cluck-coded-battery-plus.
 - 2026-12-18 (v1.49): Shortened the metadata.json Description (shown in the Add Widgets list) to one short sentence.
 - 2026-12-18 (v1.48): `shown` is now sorted alphabetically by name (case-insensitive, natural numbers). Sorting by selection order (v1.47) didn't help, because the stored list starts with stale old-format IDs (`Headset:…`, `Mouse:…`) and the mouse's current serial ID comes later.

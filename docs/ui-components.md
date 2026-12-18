@@ -7,4 +7,5 @@
 - **config/main.xml**: kcfg schema for every setting. **config/config.qml**: registers the General page.
 **How to run:** they are loaded by main.qml or the Plasma config dialog. There are no automated tests.
 ## Change history
+- 2026-12-18 (v1.50): main.xml `showTimeLeft` default changed from false to true.
 - 2026-12-18: documented.
