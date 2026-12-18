@@ -1,8 +1,31 @@
 # Battery Plus – KDE Plasma 6 widget
 
-Shows battery status for your laptop and connected devices (mice, keyboards,
-headsets, phones…) with the device name, a hover dropdown to pick a device,
-and a ⚙ toggle for a list view (names left, percentages right).
+Battery status for your laptop and wireless devices (mice, keyboards, headsets,
+controllers, phones…), with time estimates that learn from each device's real
+charging and discharging.
+
+**Learned time estimates**
+- Every time a device's battery changes by 1%, the widget records how long that
+  step took and stores it per device in a local SQLite database.
+- From these timings it builds a charging curve and a discharging curve for each
+  device (median of the last 7 timings per 1% step). Time until full and battery
+  time left therefore follow how the device really behaves, including the slow
+  trickle near 100%, instead of a straight-line guess.
+- **Battery sets:** devices with replaceable batteries (e.g. AA cells in a
+  controller) can keep several discharge curves. After a battery swap the widget
+  compares the first few timed drops with the stored sets and picks the closest
+  one, or starts a new set.
+- Works with any device that reports a percentage. Devices that only report a
+  rough level (low/normal/full) are shown but can't be timed.
+
+**Devices and icons**
+- Device type (mouse, headset, controller…) is detected automatically and can be
+  changed by hand in settings if the guess is wrong.
+- Custom icon per device: drag and drop an image onto the "Add custom icon"
+  dialog. Icons are matched by device ID (serial), so two identical devices can
+  have different icons. Optional animated "Live RGB" icons from a product photo.
+- Pick which devices to show, list view, horizontal or vertical layout, battery
+  gauge, and font and size options.
 
 <p>
   <img src="pictures/widget.png" alt="Battery Plus showing a charging mouse and headphones with custom icons" height="400">
