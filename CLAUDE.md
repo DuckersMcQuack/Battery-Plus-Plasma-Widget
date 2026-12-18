@@ -50,7 +50,7 @@ See [docs/](docs/index.md) for full lists. Highlights:
 kpackagetool6 -t Plasma/Applet -i .        # install
 kpackagetool6 -t Plasma/Applet -u .        # update after edits
 plasmawindowed org.kde.plasma.batteryplus  # run in a window (QML errors print here)
-zip -r ../battery-plus.plasmoid . -x '.*'  # package (skip dotfiles)
+zip -r ../battery-plus.plasmoid metadata.json contents LICENSE README.md  # package
 node .test/test_js.mjs                     # tests
 ```
 
@@ -74,6 +74,7 @@ Project: GPL-3.0-or-later. Runtime deps (system tools, not bundled): Plasma/Qt (
 upower CLI (device data), `/sys/class/power_supply/*/status`, sqlite3 CLI, ffmpeg, Python scientific stack.
 
 ## Recent Changes
+- 2026-12-18: Tested every README command on a fresh clone (with a backup in ~/battery-plus-backup-2026-12-18). Fixed the README: the clone folder is `cluck-coded-battery-plus`, not `battery-plus`; `zip -r … .` packed .git/docs (353 KB instead of 52 KB), so it now lists only the needed files. Added install from Releases, the -i vs -u hint and what uninstall keeps.
 - 2026-12-18: Rewrote the README intro and the GitHub repo description to explain the learned per-device curves, battery sets, type detection/override and drag-and-drop custom icons.
 - 2026-12-18 (v1.50): `showTimeLeft` now defaults to true, so discharge times show and learning starts for new installs. Existing users keep whatever they have saved.
 - 2026-12-18: Added README screenshots in pictures/. Published to GitHub as DuckersMcQuack/cluck-coded-battery-plus.

@@ -44,17 +44,24 @@ so there is nothing to compile. "Building" just means zipping the folder.
 - `python-numpy python-scipy python-pillow python-scikit-image` (only for "Live RGB" icons)
 - `sqlite3` (for learned charging/discharging curves; package `sqlite` on Arch/CachyOS)
 
-## Install straight from the source folder
+## Install
+Easiest: download the `.plasmoid` from [Releases](https://github.com/DuckersMcQuack/cluck-coded-battery-plus/releases), then
 ```bash
-cd battery-plus
+kpackagetool6 -t Plasma/Applet -i battery-plus-*.plasmoid
+```
+or straight from the source:
+```bash
+git clone https://github.com/DuckersMcQuack/cluck-coded-battery-plus.git
+cd cluck-coded-battery-plus
 kpackagetool6 -t Plasma/Applet -i .
 ```
 Then right-click the desktop → Add Widgets… → search "Battery Plus".
+If it says "already exists", it is installed already: use `-u` instead of `-i` to upgrade.
 
 ## Build a .plasmoid package
 ```bash
-cd battery-plus
-zip -r ../battery-plus.plasmoid .
+cd cluck-coded-battery-plus
+zip -r ../battery-plus.plasmoid metadata.json contents LICENSE README.md
 kpackagetool6 -t Plasma/Applet -i ../battery-plus.plasmoid
 ```
 
@@ -70,6 +77,10 @@ If the change doesn't show up on the desktop, restart Plasma:
 ```bash
 kpackagetool6 -t Plasma/Applet -r org.kde.plasma.batteryplus
 ```
+This removes only the widget's code. Your learned curves and custom icons in
+`~/.local/share/battery-plus/` are kept, so reinstalling picks up where you left off.
+To remove everything, first remove the widget from the desktop/panel (that deletes
+its settings), then also run `rm -rf ~/.local/share/battery-plus`.
 
 ## File layout
 ```
