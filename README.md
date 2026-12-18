@@ -1,0 +1,146 @@
+# Battery Plus – KDE Plasma 6 widget
+
+Shows battery status for your laptop and connected devices (mice, keyboards,
+headsets, phones…) with the device name, a hover dropdown to pick a device,
+and a ⚙ toggle for a list view (names left, percentages right).
+
+<p>
+  <img src="pictures/widget.png" alt="Battery Plus showing a charging mouse and headphones with custom icons" height="400">
+  <img src="pictures/add-widgets.png" alt="Battery Plus in the Add Widgets list" height="300">
+</p>
+
+## Do I need to compile it?
+No. Plasma widgets are written in QML, which Plasma reads directly,
+so there is nothing to compile. "Building" just means zipping the folder.
+
+## Requirements
+- KDE Plasma 6.0 or newer
+- `kpackagetool6` (comes with Plasma)
+- `zip` (only to make a .plasmoid package)
+- `ffmpeg` (only for the "Add custom icon" button)
+- `python-numpy python-scipy python-pillow python-scikit-image` (only for "Live RGB" icons)
+- `sqlite3` (for learned charging/discharging curves; package `sqlite` on Arch/CachyOS)
+
+## Install straight from the source folder
+```bash
+cd battery-plus
+kpackagetool6 -t Plasma/Applet -i .
+```
+Then right-click the desktop → Add Widgets… → search "Battery Plus".
+
+## Build a .plasmoid package
+```bash
+cd battery-plus
+zip -r ../battery-plus.plasmoid .
+kpackagetool6 -t Plasma/Applet -i ../battery-plus.plasmoid
+```
+
+## After editing the code
+```bash
+kpackagetool6 -t Plasma/Applet -u .     # update the installed copy
+plasmawindowed org.kde.plasma.batteryplus   # test it in its own window
+```
+If the change doesn't show up on the desktop, restart Plasma:
+`systemctl --user restart plasma-plasmashell`
+
+## Uninstall
+```bash
+kpackagetool6 -t Plasma/Applet -r org.kde.plasma.batteryplus
+```
+
+## File layout
+```
+metadata.json                  widget name, ID, version
+contents/config/main.xml       saved settings
+contents/config/config.qml     registers the settings page
+contents/ui/main.qml           main UI, device polling, curve learning, SQLite storage
+contents/ui/DeviceTile.qml     one device: icon + name + percentage layout
+contents/ui/DeviceIcon.qml     generic or custom device icon
+contents/ui/BatteryGauge.qml   battery fill gauge
+contents/ui/configGeneral.qml  settings page
+contents/ui/AddIconWindow.qml  "Add custom icon" dialog
+contents/code/upower.js        `upower --dump` parser
+contents/code/charge.js        charge/discharge time estimator
+contents/code/add-icon.sh      crops an image into a custom icon (ffmpeg)
+contents/code/rgb-live.py      turns a product photo into an animated RGB icon
+pictures/                      screenshots for this README
+.test/test_js.mjs              unit tests for the JS libraries (`node .test/test_js.mjs`)
+```
+
+## Troubleshooting
+Run `plasmawindowed org.kde.plasma.batteryplus` from a terminal; QML errors
+print there. To see which devices Plasma knows about: `upower -d`.
+
+## Custom icons
+Images go in `~/.local/share/battery-plus/icons/`. Open that folder from the
+settings page with the "Open icon folder" button. The widget keeps a
+`README.txt` in that folder up to date with your connected devices and the
+exact file names to use: `<serial>.png` for one exact device (e.g. one of two
+identical controllers, `9c-aa-1b-dd-91-a2.png`), `<name>.png` for every device
+with that name, or `mouse.png` / `gamepad.png` for a whole type.
+Learned battery curves are also stored per serial number. Switch between generic icons and custom images in the settings.
+
+## Charging speed and time to full
+While a device charges, the widget times every 1% step and stores a per-device
+"time curve": for each 1% step (0->1%, 1->2%, ... 99->100%) it keeps the last
+7 timings and uses their MEDIAN, so one odd charge can't skew it. Each charge
+fills in whichever steps it passes (12->80% one day + 5->90% the next = 5->90%
+covered), so the slow trickle near 100% and charge limits are learned from
+real readings. The full sum is only recalculated when the % changes; between
+changes the widget just counts down.
+
+Time to full = sum of the stored step times from the current % to 100%, minus
+the time already spent on the current step. Steps not seen yet are filled in
+from the speed of the known steps, using a lithium-ion taper model (steady to
+~80%, then the last 1% takes ~4x longer). With nothing learned yet it uses
+rated times (Sony WH-1000XM6 about 3.5 h, Logitech G502 X PLUS about 2 h),
+shown with "~". If a device sits around 80% for 20+ minutes it shows
+"holding at 80%". Discharging works the same way (each 1% drop is timed, median per step) when
+"time left" is on. Turning either setting off stops learning but keeps what was
+learned.
+
+Battery sets: devices with replaceable batteries (e.g. AA in Xbox controllers)
+drain very differently per battery type, so each device can have several
+discharge curves. After a battery swap (% goes up without charging) or after a
+charge, the first 3 timed drops are compared with the stored sets; the closest
+one (within ~35%) is used, otherwise a new set is started. Shown as
+"battery set 2" when a device has more than one.
+
+Everything is stored in one SQLite database:
+  ~/.local/share/battery-plus/batteryplus.db
+  tables: curves(device, kind, profile, step, samples), profiles, last, pending
+Only changed rows are written, and only when a step gets a new timing.
+Old per-device curve files are imported automatically. Reset in Configure.
+Tuning lives in contents/code/charge.js.
+
+## Live RGB icons
+In "Add custom icon", tick "Live RGB" to animate a product photo's RGB lighting.
+contents/code/rgb-live.py removes a plain light background, finds thin bright
+coloured light strips automatically (joining LEDs/gaps of one strip), works out
+the path along each strip and renders a 4 s rainbow wave (animated WebP). Only
+the HUE of the photo's own light is changed (saturation and brightness stay as
+in the photo), so the light keeps its exact shape and colour can't bleed. Every
+pixel moves around the colour wheel at the same speed, so there are no jumps.
+It can also be run by hand:
+  python3 contents/code/rgb-live.py photo.jpg ~/.local/share/battery-plus/icons/<name>.webp
+
+## License
+Battery Plus is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version. It is distributed WITHOUT ANY WARRANTY; see the GNU General Public
+License for more details. The full license text is in the LICENSE file.
+
+Copyright (C) 2026 duckers. Every source file carries an SPDX header
+(GPL-3.0-or-later).
+
+No third-party code, images, icons or fonts are bundled. The widget only uses,
+at runtime, software installed on your system:
+- Qt 6 / KDE Frameworks / Plasma (LGPL/GPL) and your icon theme, by name
+- upower (GPL-2.0-or-later), sqlite3 (public domain), ffmpeg (LGPL/GPL)
+- for Live RGB: NumPy, SciPy, scikit-image (BSD-3-Clause), Pillow (MIT-CMU)
+All of these are compatible with using them from GPL-3.0 software.
+
+Custom icons are your own files in ~/.local/share/battery-plus/icons and are
+not part of this package; only add images you have the right to use.
+Product names (e.g. in rated battery times) are used only to identify devices.

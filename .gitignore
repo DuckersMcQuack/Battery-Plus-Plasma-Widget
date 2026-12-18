@@ -1,0 +1,35 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.python-version
+
+# Local databases and state
+*.db
+*.db-wal
+*.db-shm
+
+# Build output
+*.plasmoid
+
+# Secrets and local config
+.env
+.env.*
+*.local
+
+# License audit (owner only)
+.licenses-used.md
+
+# Session/tool files
+.topic.md
+.multicode-timeline.db
+
+# Test artifacts
+.test/__pycache__/
+.test/*.pyc
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/

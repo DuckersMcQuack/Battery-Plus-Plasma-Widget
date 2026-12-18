@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 duckers -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="selectedDevices" type="StringList"><default></default></entry>
+    <entry name="listMode" type="Bool"><default>false</default></entry>
+    <!-- 0 = vertical, 1 = horizontal -->
+    <entry name="orientation" type="Int"><default>0</default></entry>
+    <!-- 0 = left, 1 = right, 2 = above, 3 = below -->
+    <entry name="percentPosition" type="Int"><default>1</default></entry>
+    <entry name="useCustomIcons" type="Bool"><default>false</default></entry>
+    <entry name="showNames" type="Bool"><default>true</default></entry>
+    <entry name="showIcons" type="Bool"><default>true</default></entry>
+    <entry name="showPercent" type="Bool"><default>true</default></entry>
+    <!-- 0 = auto (fill space), 1..5 = 48/96/144/192/256 px -->
+    <entry name="iconSize" type="Int"><default>0</default></entry>
+    <!-- 0 = automatic (fits the devices), 1 = manual (drag to resize) -->
+    <entry name="sizeMode" type="Int"><default>0</default></entry>
+    <entry name="showBatteryGauge" type="Bool"><default>false</default></entry>
+    <!-- gauge fill changes every 0 = 1%, 1 = 5%, 2 = 10% -->
+    <entry name="gaugeStep" type="Int"><default>0</default></entry>
+    <entry name="sameFont" type="Bool"><default>true</default></entry>
+    <entry name="nameFontFamily" type="String"><default></default></entry>
+    <entry name="nameFontSize" type="Int"><default>0</default></entry>
+    <entry name="pctFontFamily" type="String"><default></default></entry>
+    <entry name="pctFontSize" type="Int"><default>0</default></entry>
+    <!-- "Device name=Type" -->
+    <entry name="typeOverrides" type="StringList"><default></default></entry>
+    <entry name="showTimeToFull" type="Bool"><default>true</default></entry>
+    <entry name="showTimeLeft" type="Bool"><default>false</default></entry>
+    <!-- 0 auto, 1 hours+minutes, 2 hours, 3 days+hours -->
+    <entry name="timeFormat" type="Int"><default>0</default></entry>
+    <!-- set by the settings page to "charge:<time>" / "discharge:<time>" to wipe a curve set -->
+    <entry name="curveReset" type="String"><default></default></entry>
+    <!-- several discharge curves per device (e.g. different AA batteries) -->
+    <entry name="detectBatterySets" type="Bool"><default>true</default></entry>
+    <entry name="showChargeSpeed" type="Bool"><default>false</default></entry>
+    <!-- old storage (1.19-1.20); moved to files on first start -->
+    <entry name="chargeCurves" type="StringList"><default></default></entry>
+  </group>
+</kcfg>

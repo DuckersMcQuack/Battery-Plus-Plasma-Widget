@@ -1,0 +1,21 @@
+# contents/ui/main.qml
+**Purpose:** Widget root (`PlasmoidItem`). It polls upower, builds the compact and full views, learns curves, stores them in SQLite, and manages custom icons.
+**How to run:** `plasmawindowed org.kde.plasma.batteryplus` after `kpackagetool6 -t Plasma/Applet -i .`
+**Dependencies:** Plasma 6 QML modules, upower.js, charge.js, the DeviceTile/DeviceIcon/BatteryGauge components, and the `upower`, `sqlite3` and `xdg-open`-style shell tools.
+## Functions (main)
+- `refresh()`: re-runs the upower and icon-list commands.
+- `parse(text)` / `inferStates(list)`: wraps `Upower.parse` and fills in missing states.
+- `parseIconList`, `customIconFor(dev)`, `writeReadme()`, `openIconFolder()`: handle custom icons in the data dir.
+- `parseCurveFiles(text)`: loads the curves, profiles, last and pending tables (plus legacy import).
+- `sql()`, `flushSql()`, `rowSql()`, `saveSteps()`, `saveAll()`, `writeLast()`, `savePending()`: queue writes and run them as one `sqlite3` transaction.
+- `trackCharging(list, now)`, `resumeTrack()`, `decideSet()`, `guessSet()`: time each % step and pick the battery set.
+- `chargeInfo(dev)`, `pctText()`, `stateText()`, `iconFor()`: display strings and icons.
+- `isSelected/isShown/toggle(id)`: device selection. `shown` (property) = selected devices sorted alphabetically by name, or the first device when nothing is selected.
+## Data flow
+upower + sysfs → devices → UI. % changes → curves → SQLite `~/.local/share/battery-plus/batteryplus.db`.
+## Quirks
+DataSource sources are de-duplicated by command string, so writes append `#timestamp` to make every command unique.
+## Change history
+- 2026-12-18 (v1.48): `shown` is sorted alphabetically by name (replaces the v1.47 selection-order sort).
+- 2026-12-18 (v1.47): `shown` is sorted by `selectedDevices` order, so a reconnecting device keeps its place.
+- 2026-12-18: documented.

@@ -1,0 +1,18 @@
+{
+  "KPlugin": {
+    "Id": "org.kde.plasma.batteryplus",
+    "Name": "Battery Plus",
+    "Description": "Battery levels for your laptop and wireless devices",
+    "Icon": "battery-good",
+    "Category": "System Information",
+    "Version": "1.49",
+    "License": "GPL-3.0-or-later",
+    "Authors": [
+      {
+        "Name": "duckers"
+      }
+    ]
+  },
+  "KPackageStructure": "Plasma/Applet",
+  "X-Plasma-API-Minimum-Version": "6.0"
+}
