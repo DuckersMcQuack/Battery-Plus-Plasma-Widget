@@ -32,11 +32,10 @@ charging and discharging.
   <img src="pictures/add-widgets.png" alt="Battery Plus in the Add Widgets list" height="300">
 </p>
 
-> **Note:** the mouse and headphone pictures in the screenshot are custom icons
-> the user added; they are **not included** with the widget. Out of the box it
-> uses your Plasma icon theme's standard device icons (mouse, headset,
-> controller…). You can add your own images per device; see
-> [Custom icons](#custom-icons).
+> **Note:** the device pictures in the screenshot are custom icons and are **not
+> included** with the widget. By default it uses the standard device icons from
+> your Plasma icon theme (mouse, headset, controller…). Custom images can be added
+> per device; see [Custom icons](#custom-icons).
 
 ## Do I need to compile it?
 No. Plasma widgets are written in QML, which Plasma reads directly,
