@@ -153,6 +153,7 @@ PlasmoidItem {
     //   curves(device, kind, profile, step, samples)  samples = "1.20/1.15/..." minutes
     //   profiles(device, kind, profile, last_used)    discharge "battery sets"
     //   last(device, kind, percent, t, profile)       latest registered % change
+    //   rechargeable(device)                          seen charging -> one battery, no battery sets
     // kind = "charge" (always profile 0) or "discharge" (one profile per battery set)
     readonly property string dataDir: iconDir.replace(/\/icons$/, "")
     readonly property string dbPath: dataDir + "/batteryplus.db"
@@ -161,6 +162,7 @@ PlasmoidItem {
         + "CREATE TABLE IF NOT EXISTS profiles(device TEXT, kind TEXT, profile INTEGER, last_used INTEGER, PRIMARY KEY(device,kind,profile));"
         + "CREATE TABLE IF NOT EXISTS last(device TEXT, kind TEXT, percent INTEGER, t INTEGER, profile INTEGER, PRIMARY KEY(device,kind));"
         + "CREATE TABLE IF NOT EXISTS pending(device TEXT, kind TEXT, samples TEXT, PRIMARY KEY(device,kind));"
+        + "CREATE TABLE IF NOT EXISTS rechargeable(device TEXT PRIMARY KEY);"
     readonly property string oldCurveDir: dataDir + "/curves"
     readonly property string loadCurvesCmd: "command -v sqlite3 >/dev/null || { echo '##NOSQLITE'; exit 0; }; "
         + "mkdir -p " + shq(dataDir) + "; db=" + shq(dbPath) + "; sqlite3 \"$db\" " + shq(schema) + "; "
@@ -168,6 +170,7 @@ PlasmoidItem {
         + "echo '##PROFILES'; sqlite3 -separator '|' \"$db\" 'SELECT device,kind,profile,last_used FROM profiles'; "
         + "echo '##LAST'; sqlite3 -separator '|' \"$db\" 'SELECT device,kind,percent,t,profile FROM last'; "
         + "echo '##PENDING'; sqlite3 -separator '|' \"$db\" 'SELECT device,kind,samples FROM pending'; "
+        + "echo '##RECHARGEABLE'; sqlite3 \"$db\" 'SELECT device FROM rechargeable'; "
         + "echo '##FILES'; d=" + shq(oldCurveDir) + "; for f in \"$d\"/charge/*.curve \"$d\"/discharge/*.curve; do [ -f \"$f\" ] && printf '%s|' \"$f\" && cat \"$f\" && echo; done; true"
 
     property bool curvesLoaded: false
@@ -176,6 +179,7 @@ PlasmoidItem {
     // curves.discharge[key]         = { sets: { id: { samples, med, lastUsed } } }
     property var curves: ({ charge: {}, discharge: {} })
     property var lastReadings: ({ charge: {}, discharge: {} })  // kind -> key -> {p, t, profile}
+    property var rechargeable: ({})                             // key -> true: charges itself, so its battery is never swapped
     property var pendingSessions: ({})                          // key -> [{q, v}] drops not yet assigned to a battery set
     property var tracks: ({ charge: {}, discharge: {} })
 
@@ -217,6 +221,7 @@ PlasmoidItem {
                 pendingSessions[dev] = samples.split(",").map(x => { const [q, v] = x.split(":"); return { q: parseInt(q), v: parseFloat(v) } })
                                                 .filter(o => o.q >= 0 && o.v > 0)
         }
+        for (const line of sec("RECHARGEABLE")) rechargeable[line.trim()] = true
         for (const line of sec("LAST")) {
             const [dev, kind, p, t, prof] = line.split("|")
             if (lastReadings[kind]) lastReadings[kind][dev] = { p: parseInt(p), t: parseFloat(t), profile: parseInt(prof) }
@@ -316,6 +321,9 @@ PlasmoidItem {
         if (tr.profile >= 0) return tr.profile
         if (!tr.session.length) return -1
         const sets = setsFor(key)
+        // a device that charges itself keeps the same battery: no matching, never a new set
+        // (its 1% timings vary with use, so matching them would keep creating new sets)
+        if (rechargeable[key]) { const g = guessSet(key); if (g >= 0) return g; sets[0] = newCurve(); return 0 }
         const ids = Object.keys(sets)
         if (ids.length === 0) { sets[0] = newCurve(); return 0 }          // first set: start right away
         const best = Charge.closestSet(tr.session, sets)
@@ -342,6 +350,11 @@ PlasmoidItem {
           try {
             if (d.levelOnly) { delete tc[d.id]; delete td[d.id]; d.etaMin = -1; d.leftMin = -1; continue }   // levels are too coarse to time
             const key = curveKey(d.id)
+            // only a state the device reported itself: a guessed "Charging" (% went up) can be a battery swap
+            if (d.state === "Charging" && !d.stateInferred && curvesLoaded && !rechargeable[key]) {
+                rechargeable[key] = true
+                sql("INSERT OR IGNORE INTO rechargeable(device) VALUES('" + key + "');")
+            }
 
             // ================= charging (one curve) =================
             if (d.state === "Charging" && cfg.showTimeToFull && curvesLoaded) {
@@ -385,8 +398,10 @@ PlasmoidItem {
                 if (d.percent !== tr.lastP || tr.needPlan) {      // once per % change, and right after a (re)start
                     tr.needPlan = false
                     if (tr.lastP >= 0 && d.percent > tr.lastP) {
-                        // % went UP without charging: batteries were swapped -> new session, new set decision
-                        tr.started = false; tr.profile = -1; tr.session = []; tr.steps = []
+                        // % went UP without charging: batteries were swapped -> new session, new set decision.
+                        // A rechargeable device can't swap, so it's just a jumpy reading: restart timing, keep the set.
+                        tr.started = false; tr.session = []; tr.steps = []
+                        if (!rechargeable[key]) tr.profile = -1
                         if ((pendingSessions[key] || []).length) savePending(key, [])
                     } else if (tr.lastP >= 0 && d.percent < tr.lastP) {
                         const minutes = (now - tr.lastChange) / 60000
@@ -424,7 +439,7 @@ PlasmoidItem {
                     tr.plan = Charge.planDown(d.percent, med, measured || Charge.dischargeProfileRate(d.name))
                     // "~" = not from this device's own measurements yet
                     tr.estimated = measured <= 0 && (!useCurve || Charge.known(useCurve.med) === 0)
-                    tr.setLabel = Object.keys(setsFor(key)).length > 1 && useSet >= 0 ? i18n("battery set %1", useSet + 1) : ""
+                    tr.setLabel = !rechargeable[key] && Object.keys(setsFor(key)).length > 1 && useSet >= 0 ? i18n("battery set %1", useSet + 1) : ""
                 }
                 const el = tr.started ? (now - tr.lastChange) / 60000 : 0
                 d.leftEstimated = tr.estimated

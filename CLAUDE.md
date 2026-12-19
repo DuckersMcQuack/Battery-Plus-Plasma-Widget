@@ -42,7 +42,7 @@ See [docs/](docs/index.md) for full lists. Highlights:
 
 ## Configuration
 - Widget settings: `contents/config/main.xml` (group General: selectedDevices, listMode, orientation, icon/font/gauge options, typeOverrides, time display, detectBatterySets, …)
-- Data dir: `~/.local/share/battery-plus/` (`batteryplus.db` SQLite with the curves, profiles, last and pending tables; `icons/`, with a generated README.txt)
+- Data dir: `~/.local/share/battery-plus/` (`batteryplus.db` SQLite with the curves, profiles, last, pending and rechargeable tables; `icons/`, with a generated README.txt)
 - No env vars and no secrets.
 
 ## Commands Reference
@@ -74,6 +74,7 @@ Project: GPL-3.0-or-later. Runtime deps (system tools, not bundled): Plasma/Qt (
 upower CLI (device data), `/sys/class/power_supply/*/status`, sqlite3 CLI, ffmpeg, Python scientific stack.
 
 ## Recent Changes
+- 2026-12-19 (v1.51): Fix: the rechargeable G502 got a "battery set 2". Cause: battery sets applied to every device, and after a charge the first timed drops (23 vs 405 min per 1%, depending on use) never matched the stored set. A device that reports Charging itself (not inferred) is now stored in a new `rechargeable` table and always uses one discharge curve. A % rise on such a device restarts timing but keeps the set. The G502's set 2 was merged into set 1 in the user's DB (backup in ~/battery-plus-backup-2026-12-18/).
 - 2026-12-18: Tested every README command on a fresh clone (with a backup in ~/battery-plus-backup-2026-12-18). Fixed the README: the clone folder is `cluck-coded-battery-plus`, not `battery-plus`; `zip -r … .` packed .git/docs (353 KB instead of 52 KB), so it now lists only the needed files. Added install from Releases, the -i vs -u hint and what uninstall keeps.
 - 2026-12-18: Rewrote the README intro and the GitHub repo description to explain the learned per-device curves, battery sets, type detection/override and drag-and-drop custom icons.
 - 2026-12-18 (v1.50): `showTimeLeft` now defaults to true, so discharge times show and learning starts for new installs. Existing users keep whatever they have saved.

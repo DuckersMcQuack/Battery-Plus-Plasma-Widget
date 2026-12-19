@@ -137,12 +137,14 @@ Battery sets: devices with replaceable batteries (e.g. AA in Xbox controllers)
 drain very differently per battery type, so each device can have several
 discharge curves. After a battery swap (% goes up without charging) or after a
 charge, the first 3 timed drops are compared with the stored sets; the closest
-one (within ~35%) is used, otherwise a new set is started. Shown as
+one (within ~35%) is used, otherwise a new set is started. Devices that
+charge themselves (seen charging) always keep a single set, since their battery
+can't be swapped. Shown as
 "battery set 2" when a device has more than one.
 
 Everything is stored in one SQLite database:
   ~/.local/share/battery-plus/batteryplus.db
-  tables: curves(device, kind, profile, step, samples), profiles, last, pending
+  tables: curves(device, kind, profile, step, samples), profiles, last, pending, rechargeable
 Only changed rows are written, and only when a step gets a new timing.
 Old per-device curve files are imported automatically. Reset in Configure.
 Tuning lives in contents/code/charge.js.
