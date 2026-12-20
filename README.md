@@ -1,5 +1,8 @@
 # Battery Plus – KDE Plasma 6 widget
 
+> **Disclaimer:** the code in this project was written by Claude (Anthropic's AI
+> assistant). It has been tested and is maintained by the author, DuckersMcQuack.
+
 Battery status for your laptop and wireless devices (mice, keyboards, headsets,
 controllers, phones…), with time estimates that learn from each device's real
 charging and discharging.
@@ -50,14 +53,14 @@ so there is nothing to compile. "Building" just means zipping the folder.
 - `sqlite3` (for learned charging/discharging curves; package `sqlite` on Arch/CachyOS)
 
 ## Install
-Easiest: download the `.plasmoid` from [Releases](https://github.com/DuckersMcQuack/cluck-coded-battery-plus/releases), then
+Easiest: download the `.plasmoid` from [Releases](https://github.com/DuckersMcQuack/Battery-Plus/releases), then
 ```bash
 kpackagetool6 -t Plasma/Applet -i battery-plus-*.plasmoid
 ```
 or straight from the source:
 ```bash
-git clone https://github.com/DuckersMcQuack/cluck-coded-battery-plus.git
-cd cluck-coded-battery-plus
+git clone https://github.com/DuckersMcQuack/Battery-Plus.git
+cd Battery-Plus
 kpackagetool6 -t Plasma/Applet -i .
 ```
 Then right-click the desktop → Add Widgets… → search "Battery Plus".
@@ -65,7 +68,7 @@ If it says "already exists", it is installed already: use `-u` instead of `-i` t
 
 ## Build a .plasmoid package
 ```bash
-cd cluck-coded-battery-plus
+cd Battery-Plus
 zip -r ../battery-plus.plasmoid metadata.json contents LICENSE README.md
 kpackagetool6 -t Plasma/Applet -i ../battery-plus.plasmoid
 ```
