@@ -53,14 +53,14 @@ so there is nothing to compile. "Building" just means zipping the folder.
 - `sqlite3` (for learned charging/discharging curves; package `sqlite` on Arch/CachyOS)
 
 ## Install
-Easiest: download the `.plasmoid` from [Releases](https://github.com/DuckersMcQuack/Battery-Plus/releases), then
+Easiest: download the `.plasmoid` from [Releases](https://github.com/DuckersMcQuack/Battery-Plus-Plasma-Widget/releases), then
 ```bash
 kpackagetool6 -t Plasma/Applet -i battery-plus-*.plasmoid
 ```
 or straight from the source:
 ```bash
-git clone https://github.com/DuckersMcQuack/Battery-Plus.git
-cd Battery-Plus
+git clone https://github.com/DuckersMcQuack/Battery-Plus-Plasma-Widget.git
+cd Battery-Plus-Plasma-Widget
 kpackagetool6 -t Plasma/Applet -i .
 ```
 Then right-click the desktop → Add Widgets… → search "Battery Plus".
@@ -68,7 +68,7 @@ If it says "already exists", it is installed already: use `-u` instead of `-i` t
 
 ## Build a .plasmoid package
 ```bash
-cd Battery-Plus
+cd Battery-Plus-Plasma-Widget
 zip -r ../battery-plus.plasmoid metadata.json contents LICENSE README.md
 kpackagetool6 -t Plasma/Applet -i ../battery-plus.plasmoid
 ```

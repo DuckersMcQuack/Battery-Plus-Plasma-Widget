@@ -74,6 +74,7 @@ Project: GPL-3.0-or-later. Runtime deps (system tools, not bundled): Plasma/Qt (
 upower CLI (device data), `/sys/class/power_supply/*/status`, sqlite3 CLI, ffmpeg, Python scientific stack.
 
 ## Recent Changes
+- 2026-12-20: Renamed the GitHub repo again, to DuckersMcQuack/Battery-Plus-Plasma-Widget (older names redirect). Updated the remote and README links.
 - 2026-12-20: Renamed the GitHub repo to DuckersMcQuack/Battery-Plus (old URL redirects) and updated the git remote and README links and clone folder. Added a README disclaimer at the top: code written by Claude, tested and maintained by the author.
 - 2026-12-19: README note under the screenshots: the device pictures shown are user-provided custom icons and not bundled. By default the widget uses Plasma's theme icons.
 - 2026-12-19 (v1.51): Fix: the rechargeable G502 got a "battery set 2". Cause: battery sets applied to every device, and after a charge the first timed drops (23 vs 405 min per 1%, depending on use) never matched the stored set. A device that reports Charging itself (not inferred) is now stored in a new `rechargeable` table and always uses one discharge curve. A % rise on such a device restarts timing but keeps the set. The G502's set 2 was merged into set 1 in the user's DB (backup in ~/battery-plus-backup-2026-12-18/).
