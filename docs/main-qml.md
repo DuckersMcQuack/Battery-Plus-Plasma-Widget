@@ -16,6 +16,7 @@ upower + sysfs → devices → UI. % changes → curves → SQLite `~/.local/sha
 ## Quirks
 DataSource sources are de-duplicated by command string, so writes append `#timestamp` to make every command unique.
 ## Change history
+- 2026-12-20 (v1.52): title label "Battery Plus" in topBar after pickBtn, shown when `showTitle` is on.
 - 2026-12-19 (v1.51): new `rechargeable` table and property. `decideSet()` skips matching for rechargeable devices, the swap reset keeps their set, and the set label is hidden for them. A device is marked the first time it reports Charging itself (`!stateInferred`).
 - 2026-12-18 (v1.48): `shown` is sorted alphabetically by name (replaces the v1.47 selection-order sort).
 - 2026-12-18 (v1.47): `shown` is sorted by `selectedDevices` order, so a reconnecting device keeps its place.

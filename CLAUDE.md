@@ -15,6 +15,7 @@ Plasmoid (`org.kde.plasma.batteryplus`) that shows battery status for the laptop
 metadata.json          plugin metadata (id, version, license)
 contents/config/       main.xml (settings schema), config.qml (settings pages)
 contents/ui/           QML: main.qml, DeviceTile, DeviceIcon, BatteryGauge, configGeneral, AddIconWindow
+contents/icons/        battery-plus.png (widget icon)
 contents/code/         upower.js, charge.js, add-icon.sh, rgb-live.py
 .test/                 test_js.mjs (node unit tests)
 docs/                  per-module docs, tests/, licenses/
@@ -55,7 +56,7 @@ node .test/test_js.mjs                     # tests
 ```
 
 ## Menu / UI Order
-Compact view: device tiles (icon, name, %). Hover opens the device picker dropdown, and ⚙ toggles list mode. Settings page (General): device selection and type overrides, layout (orientation, % position, size), icons (generic/custom, open folder, Add custom icon…), fonts, gauge, time to full/left, battery sets, curve reset.
+Full view top bar: device picker button, then the "Battery Plus" title (optional), with ⚙ on the right. Compact view: device tiles (icon, name, %). Hover opens the device picker dropdown, and ⚙ toggles list mode. Settings page (General): device selection and type overrides, layout (orientation, % position, size), icons (generic/custom, open folder, Add custom icon…), fonts, gauge, time to full/left, battery sets, curve reset.
 
 ## License & Dependency Summary
 Project: GPL-3.0-or-later. Runtime deps (system tools, not bundled): Plasma/Qt (LGPL/GPL), upower (GPL-2.0+), sqlite3 (public domain), ffmpeg (LGPL-2.1+/GPL), numpy/scipy/pillow/scikit-image (BSD/MIT-CMU). All are GPL-3.0 compatible. The full breakdown is in `.licenses-used.md` (not committed). No borrowed code was found.
@@ -74,6 +75,8 @@ Project: GPL-3.0-or-later. Runtime deps (system tools, not bundled): Plasma/Qt (
 upower CLI (device data), `/sys/class/power_supply/*/status`, sqlite3 CLI, ffmpeg, Python scientific stack.
 
 ## Recent Changes
+- 2026-12-20 (v1.52): "Battery Plus" title label in the widget's top bar, right after the device picker. New setting `showTitle` (default true), with a checkbox under Show: in settings.
+- 2026-12-20 (v1.52): Added a logo. The widget icon is contents/icons/battery-plus.png (256 px, cropped from the user's battery.png), and metadata.json has `"Icon": "/icons/battery-plus.png"`. The leading slash is needed: Plasma 6 resolves it relative to contents/ (it doesn't show in plasmoidviewer or on the About page, KDE bug 510308). The README logo is pictures/logo.png. Widget name changed to "Battery-Plus".
 - 2026-12-20: Renamed the GitHub repo again, to DuckersMcQuack/Battery-Plus-Plasma-Widget (older names redirect). Updated the remote and README links.
 - 2026-12-20: Renamed the GitHub repo to DuckersMcQuack/Battery-Plus (old URL redirects) and updated the git remote and README links and clone folder. Added a README disclaimer at the top: code written by Claude, tested and maintained by the author.
 - 2026-12-19: README note under the screenshots: the device pictures shown are user-provided custom icons and not bundled. By default the widget uses Plasma's theme icons.

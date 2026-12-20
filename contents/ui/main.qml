@@ -640,6 +640,15 @@ PlasmoidItem {
                 PC.ToolTip.text: i18n("Choose devices")
                 PC.ToolTip.visible: hovered && !picker.visible
             }
+            // widget title, next to the device picker
+            PC.Label {
+                visible: Plasmoid.configuration.showTitle
+                text: i18n("Battery Plus")
+                font.bold: true
+                elide: Text.ElideRight
+                Layout.fillWidth: !pickBtn.visible && !Plasmoid.configuration.listMode
+                Layout.minimumWidth: 0
+            }
             PC.Label {
                 visible: Plasmoid.configuration.listMode
                 text: i18n("All devices")
@@ -684,7 +693,7 @@ PlasmoidItem {
         // ===== selected devices view =====
         GridLayout {
             visible: !Plasmoid.configuration.listMode && root.devices.length > 0
-            anchors { fill: parent; topMargin: topBar.height + Kirigami.Units.smallSpacing; margins: Kirigami.Units.smallSpacing }
+            anchors { fill: parent; topMargin: topBar.y + topBar.height + Kirigami.Units.smallSpacing; margins: Kirigami.Units.smallSpacing }
             flow: root.horizontal ? GridLayout.LeftToRight : GridLayout.TopToBottom
             columns: root.horizontal ? Math.max(1, root.shown.length) : 1
             rows: root.horizontal ? 1 : Math.max(1, root.shown.length)
@@ -712,7 +721,7 @@ PlasmoidItem {
 
         // ===== list mode: name left, percentage right =====
         ListView {
-            anchors { fill: parent; topMargin: topBar.height + Kirigami.Units.smallSpacing; margins: Kirigami.Units.smallSpacing }
+            anchors { fill: parent; topMargin: topBar.y + topBar.height + Kirigami.Units.smallSpacing; margins: Kirigami.Units.smallSpacing }
             visible: Plasmoid.configuration.listMode
             clip: true
             orientation: root.horizontal ? ListView.Horizontal : ListView.Vertical

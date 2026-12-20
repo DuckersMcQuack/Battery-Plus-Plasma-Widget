@@ -37,6 +37,7 @@ KCM.SimpleKCM {
     function fontLabel(f) { return f ? f : i18n("Default") }
     property alias cfg_iconSize: iconSizeBox.currentIndex
     property alias cfg_sizeMode: sizeModeBox.currentIndex
+    property alias cfg_showTitle: titleCheck.checked
     property alias cfg_showNames: namesCheck.checked
     property alias cfg_showIcons: iconsCheck.checked
     property alias cfg_showPercent: percentCheck.checked
@@ -91,7 +92,8 @@ KCM.SimpleKCM {
     }
 
     Kirigami.FormLayout {
-        QQC2.CheckBox { id: namesCheck; Kirigami.FormData.label: i18n("Show:"); text: i18n("Device names") }
+        QQC2.CheckBox { id: titleCheck; Kirigami.FormData.label: i18n("Show:"); text: i18n("\"Battery Plus\" title") }
+        QQC2.CheckBox { id: namesCheck; text: i18n("Device names") }
         QQC2.CheckBox { id: iconsCheck; text: i18n("Device icons") }
         QQC2.CheckBox { id: percentCheck; text: i18n("Battery percentage") }
         QQC2.CheckBox { id: gaugeCheck; text: i18n("Battery level gauge") }

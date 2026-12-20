@@ -11,6 +11,7 @@
     <!-- 0 = left, 1 = right, 2 = above, 3 = below -->
     <entry name="percentPosition" type="Int"><default>1</default></entry>
     <entry name="useCustomIcons" type="Bool"><default>false</default></entry>
+    <entry name="showTitle" type="Bool"><default>true</default></entry>
     <entry name="showNames" type="Bool"><default>true</default></entry>
     <entry name="showIcons" type="Bool"><default>true</default></entry>
     <entry name="showPercent" type="Bool"><default>true</default></entry>

@@ -1,4 +1,6 @@
-# Battery Plus – KDE Plasma 6 widget
+<p align="center"><img src="pictures/logo.png" alt="Battery-Plus logo" width="160"></p>
+
+# Battery-Plus – KDE Plasma 6 widget
 
 > **Disclaimer:** the code in this project was written by Claude (Anthropic's AI
 > assistant). It has been tested and is maintained by the author, DuckersMcQuack.
@@ -63,7 +65,7 @@ git clone https://github.com/DuckersMcQuack/Battery-Plus-Plasma-Widget.git
 cd Battery-Plus-Plasma-Widget
 kpackagetool6 -t Plasma/Applet -i .
 ```
-Then right-click the desktop → Add Widgets… → search "Battery Plus".
+Then right-click the desktop → Add Widgets… → search "Battery-Plus".
 If it says "already exists", it is installed already: use `-u` instead of `-i` to upgrade.
 
 ## Build a .plasmoid package
@@ -101,11 +103,12 @@ contents/ui/DeviceIcon.qml     generic or custom device icon
 contents/ui/BatteryGauge.qml   battery fill gauge
 contents/ui/configGeneral.qml  settings page
 contents/ui/AddIconWindow.qml  "Add custom icon" dialog
+contents/icons/battery-plus.png widget icon (Add Widgets list)
 contents/code/upower.js        `upower --dump` parser
 contents/code/charge.js        charge/discharge time estimator
 contents/code/add-icon.sh      crops an image into a custom icon (ffmpeg)
 contents/code/rgb-live.py      turns a product photo into an animated RGB icon
-pictures/                      screenshots for this README
+pictures/                      logo and screenshots for this README
 .test/test_js.mjs              unit tests for the JS libraries (`node .test/test_js.mjs`)
 ```
 
