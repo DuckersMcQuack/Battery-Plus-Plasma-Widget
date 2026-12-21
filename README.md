@@ -26,10 +26,14 @@ charging and discharging.
 **Devices and icons**
 - Device type (mouse, headset, controller…) is detected automatically and can be
   changed by hand in settings if the guess is wrong.
+- Rename any device (e.g. "DualSense Wireless Controller" → "PS5 controller");
+  the widget resizes to fit the new names.
 - Custom icon per device: drag and drop an image onto the "Add custom icon"
   dialog. Icons are matched by device ID (serial), so two identical devices can
   have different icons. Optional animated "Live RGB" icons from a product photo.
-- Pick which devices to show, list view, horizontal or vertical layout, battery
+- Devices show up automatically when they connect (can be turned off). Hiding one
+  lasts until it disconnects or Plasma restarts.
+- Pick which devices to show, list view, vertical, horizontal or grid layout, battery
   gauge, and font and size options.
 
 <p>
@@ -107,9 +111,11 @@ contents/icons/battery-plus.png widget icon (Add Widgets list)
 contents/code/upower.js        `upower --dump` parser
 contents/code/charge.js        charge/discharge time estimator
 contents/code/add-icon.sh      crops an image into a custom icon (ffmpeg)
+contents/code/thumbs.sh        thumbnail cache for custom icons (one folder per size)
 contents/code/rgb-live.py      turns a product photo into an animated RGB icon
 pictures/                      logo and screenshots for this README
 .test/test_js.mjs              unit tests for the JS libraries (`node .test/test_js.mjs`)
+.test/test_thumbs.sh           thumbnail cache tests (`sh .test/test_thumbs.sh`)
 ```
 
 ## Troubleshooting
@@ -117,7 +123,12 @@ Run `plasmawindowed org.kde.plasma.batteryplus` from a terminal; QML errors
 print there. To see which devices Plasma knows about: `upower -d`.
 
 ## Custom icons
-Images go in `~/.local/share/battery-plus/icons/`. Open that folder from the
+Images go in `~/.local/share/battery-plus/icons/`. The "Add custom icon" button
+keeps the full-resolution image in `icons/original/`; the widget shows a thumbnail
+made from it, at the size chosen under Icon resolution (64 to 8192 px, or Original;
+default 512). The thumbnail folder (`icons/512/` …) is created when you choose a
+resolution and press Apply; other size folders are removed then. Images already
+smaller than the chosen size get no thumbnail and are shown from the original. Open that folder from the
 settings page with the "Open icon folder" button. The widget keeps a
 `README.txt` in that folder up to date with your connected devices and the
 exact file names to use: `<serial>.png` for one exact device (e.g. one of two

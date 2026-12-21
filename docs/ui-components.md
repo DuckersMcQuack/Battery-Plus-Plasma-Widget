@@ -7,6 +7,13 @@
 - **config/main.xml**: kcfg schema for every setting. **config/config.qml**: registers the General page.
 **How to run:** they are loaded by main.qml or the Plasma config dialog. There are no automated tests.
 ## Change history
+- 2026-12-21 (v1.53): rename fields and Device types are self-contained ColumnLayouts (not Repeaters directly in FormLayout, which appended late items at the end). `namesWhenOpened` snapshot.
+- 2026-12-21 (v1.53): configGeneral refreshes `foundDevices` every 5 s (only on change). `renameList` adds renamed devices that aren't connected, labelled "(not connected)".
+- 2026-12-21 (v1.53): `deviceNames` (main.xml). configGeneral has a "Device names" section, a Rename devices… / Done renaming button and a TextField per device (`nameFor()`, `setName()`). Empty means the device's own name.
+- 2026-12-21 (v1.53): `iconResolution` (main.xml, default 512) and an "Icon resolution" combo (Original, 64…8192) in configGeneral. AddIconWindow saves to icons/original/ and removes earlier images for the device in original/ and the top folder (never the file being added).
+- 2026-12-21 (v1.53): `orientation` gets value 2 (grid). The "Arrange devices" combo has the "Grid (2×2, 3×3, …)" item.
+- 2026-12-21 (v1.53): `autoAddDevices` (default true) in main.xml, with a "New devices: Show automatically when they connect" checkbox and tooltip at the top of configGeneral.
+- 2026-12-21 (v1.53): AddIconWindow accepts .avif (exts list, error text, file dialog filter).
 - 2026-12-20 (v1.52): new `showTitle` setting (main.xml, default true) and a "Battery Plus" title checkbox in configGeneral.
 - 2026-12-18 (v1.50): main.xml `showTimeLeft` default changed from false to true.
 - 2026-12-18: documented.

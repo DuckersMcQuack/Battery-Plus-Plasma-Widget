@@ -30,13 +30,13 @@ Window {
 
     readonly property string scriptPath: decodeURIComponent(Qt.resolvedUrl("../code/add-icon.sh").toString().replace(/^file:\/\//, ""))
     readonly property string rgbScript: decodeURIComponent(Qt.resolvedUrl("../code/rgb-live.py").toString().replace(/^file:\/\//, ""))
-    readonly property var exts: ["png", "jpg", "jpeg", "webp", "bmp"]
+    readonly property var exts: ["png", "jpg", "jpeg", "webp", "avif", "bmp"]
 
     function start() { file = ""; status = ""; busy = false; deviceList.currentIndex = 0; show(); raise(); requestActivate() }
     function useUrl(u) {
         const p = decodeURIComponent(String(u).replace(/^file:\/\//, ""))
         const ext = p.split(".").pop().toLowerCase()
-        if (exts.indexOf(ext) === -1) { status = i18n("That isn't a supported image (png, jpg, webp, bmp)."); return }
+        if (exts.indexOf(ext) === -1) { status = i18n("That isn't a supported image (png, jpg, webp, avif, bmp)."); return }
         file = p; status = ""
     }
 
@@ -45,7 +45,7 @@ Window {
         active: false
         sourceComponent: FileDialog {
             title: i18n("Choose an image")
-            nameFilters: [i18n("Images (*.png *.jpg *.jpeg *.webp *.bmp)")]
+            nameFilters: [i18n("Images (*.png *.jpg *.jpeg *.webp *.avif *.bmp)")]
             onAccepted: win.useUrl(selectedFile)
         }
     }
@@ -69,15 +69,23 @@ Window {
     function save() {
         const dev = devices[deviceList.currentIndex]
         if (!dev || !file) return
-        // bound to this exact device by serial when it has one, otherwise by name
-        const base = iconDir + "/" + Upower.slug(dev.serial || dev.baseName || dev.name)
+        // bound to this exact device by serial when it has one, otherwise by name.
+        // Full resolution goes to original/; the widget makes thumbnails from it.
+        // Any earlier image for this device (here or in the top folder) is replaced.
+        const name = Upower.slug(dev.serial || dev.baseName || dev.name)
+        const base = iconDir + "/original/" + name
+        const exts = ["svg", "png", "jpg", "jpeg", "webp", "gif", "avif", "bmp"]
+        const clearOld = "mkdir -p " + Upower.shq(iconDir + "/original") + "; rm -f "
+            + exts.reduce((l, e) => l.concat([iconDir + "/" + name + "." + e, base + "." + e]), [])
+                  .filter(p => p !== file)              // never delete the image being added
+                  .map(p => Upower.shq(p)).join(" ") + "; "
         if (liveRgb.checked) {
             busy = true; status = i18n("Finding the RGB lighting and rendering the animation… (a few seconds)")
-            runner.connectSource("mkdir -p " + Upower.shq(iconDir) + "; rm -f " + ["svg","png","jpg","jpeg","webp","gif"].map(e => Upower.shq(base + "." + e)).join(" ")
-                + "; python3 -I " + Upower.shq(rgbScript) + " " + Upower.shq(file) + " " + Upower.shq(base + ".webp") + " 320 2>&1; true #" + Date.now())
+            runner.connectSource(clearOld
+                + "python3 -I " + Upower.shq(rgbScript) + " " + Upower.shq(file) + " " + Upower.shq(base + ".webp") + " 320 2>&1; true #" + Date.now())
         } else {
             busy = true; status = i18n("Cropping and saving…")
-            runner.connectSource("sh " + Upower.shq(scriptPath) + " " + Upower.shq(file) + " " + Upower.shq(base + ".png") + " 2>&1; true #" + Date.now())
+            runner.connectSource(clearOld + "sh " + Upower.shq(scriptPath) + " " + Upower.shq(file) + " " + Upower.shq(base + ".png") + " 2>&1; true #" + Date.now())
         }
     }
 

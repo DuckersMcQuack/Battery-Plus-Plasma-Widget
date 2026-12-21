@@ -22,6 +22,12 @@ PlasmoidItem {
     Plasmoid.backgroundHints: onDesktop ? PlasmaCore.Types.NoBackground : PlasmaCore.Types.DefaultBackground
 
     readonly property bool horizontal: Plasmoid.configuration.orientation === 1
+    // grid: smallest square that fits the shown devices (1-4 -> 2x2, 5-9 -> 3x3, ...),
+    // filled row by row; a single row when that is enough (2 devices side by side)
+    readonly property bool grid: Plasmoid.configuration.orientation === 2
+    readonly property int gridSide: Math.max(1, Math.ceil(Math.sqrt(shown.length)))
+    readonly property int gridCols: Math.min(gridSide, Math.max(1, shown.length))
+    readonly property int gridRows: Math.max(1, Math.ceil(shown.length / gridCols))
 
     // ---------- data (from `upower --dump`) ----------
     property var devices: []
@@ -35,6 +41,7 @@ PlasmoidItem {
             else if (source === root.lsCmd) root.parseIconList(data["stdout"] || "")
             else if (source === root.openCmd) Qt.openUrlExternally(root.iconDirUrl)
             else if (source === root.loadCurvesCmd) root.parseCurveFiles(data["stdout"] || "")
+            else if (source.indexOf(" --apply ") !== -1) root.refresh()          // thumbnails rebuilt: show them
             disconnectSource(source)
         }
     }
@@ -47,15 +54,31 @@ PlasmoidItem {
     }
     Connections {
         target: Plasmoid.configuration
-        function onUseCustomIconsChanged() { root.refresh() }
+        function onUseCustomIconsChanged() { root.applyIconResolution() }
         function onTypeOverridesChanged() { root.refresh() }
+        // only after the user picks a resolution and presses Apply are size folders made
+        function onIconResolutionChanged() { root.applyIconResolution() }
+    }
+    function applyIconResolution() {
+        if (Plasmoid.configuration.useCustomIcons)
+            exec.connectSource("mkdir -p " + shq(iconDir) + " && sh " + shq(thumbScript) + " " + shq(iconDir) + " "
+                               + iconRes + " --apply >/dev/null 2>&1; echo applied #" + Date.now())
+        refresh()
     }
 
     // ---------- custom icons ----------
     // Folder: ~/.local/share/battery-plus/icons
     readonly property string iconDirUrl: StandardPaths.writableLocation(StandardPaths.GenericDataLocation) + "/battery-plus/icons"
     readonly property string iconDir: decodeURIComponent(iconDirUrl.toString().replace(/^file:\/\//, ""))
-    readonly property string lsCmd: "mkdir -p " + shq(iconDir) + " && ls -1 " + shq(iconDir)
+    // icons/original/  full-resolution images (written by the cropper)
+    // icons/<size>/    thumbnail cache, one folder per resolution (thumbs.sh keeps it up to date)
+    // icons/           images dropped in by hand; used like originals
+    readonly property int iconRes: Plasmoid.configuration.iconResolution       // 0 = original
+    readonly property string thumbScript: decodeURIComponent(Qt.resolvedUrl("../code/thumbs.sh").toString().replace(/^file:\/\//, ""))
+    // routine check: thumbs.sh only updates an existing <size>/ folder (new or changed images)
+    readonly property string lsCmd: "mkdir -p " + shq(iconDir) + " && cd " + shq(iconDir)
+        + (iconRes > 0 ? " && sh " + shq(thumbScript) + " . " + iconRes + " >/dev/null 2>&1" : "")
+        + "; for f in * original/*" + (iconRes > 0 ? " " + iconRes + "/*" : "") + "; do [ -f \"$f\" ] && echo \"$f\"; done; true"
     readonly property string openCmd: "mkdir -p " + shq(iconDir) + " && echo open"
     function openIconFolder() { writeReadmeNow(); exec.connectSource(openCmd) }
     function writeReadmeNow() { lastReadme = ""; writeReadme() }
@@ -81,18 +104,25 @@ PlasmoidItem {
         const bases = []
         if (dev.serial) bases.push(slug(dev.serial))
         bases.push(slug(dev.baseName || dev.name), typeFile[dev.type] || "battery")
+        // per name: thumbnail at the chosen resolution, else the original, else a hand-placed file
+        const dirs = (iconRes > 0 ? [iconRes + "/"] : []).concat(["original/", ""])
         for (const base of bases)
-            for (const e of imageExts) {
-                const f = customFiles[base + "." + e]
-                if (f) return iconDirUrl + "/" + f
-            }
+            for (const d of dirs)
+                for (const e of (d === iconRes + "/" ? ["png"] : imageExts)) {
+                    const f = customFiles[d + base + "." + e]
+                    if (f) return iconDirUrl + "/" + f
+                }
         return ""
     }
 
     function writeReadme() {
         let t = "BATTERY PLUS - CUSTOM ICONS\n"
               + "===========================\n\n"
-              + "Put your own images in this folder to replace the device icons.\n"
+              + "Put your own images in this folder (or in original/) to replace the device icons.\n"
+              + "The \"Add custom icon\" button saves full-resolution images in original/.\n"
+              + "A folder named 64, 128, ... 8192 is a thumbnail cache at the resolution chosen\n"
+              + "in settings (Icon resolution), made when you press Apply. Images already\n"
+              + "smaller than that are shown from the original. Safe to delete.\n"
               + "Turn them on in: right-click the widget > Configure Battery Plus > Use custom images.\n\n"
               + "Supported formats: .svg .png .jpg .jpeg .webp .gif (animated WebP/GIF play in the widget).\n"
               + "File names are lowercase, with spaces and symbols turned into dashes.\n\n"
@@ -139,12 +169,33 @@ PlasmoidItem {
 
     function parse(text) {
         const out = Upower.parse(text, Plasmoid.configuration.typeOverrides, i18n("Laptop battery"))
+        // names chosen in "Rename devices" (by device ID). Only what is shown changes:
+        // icon files, rated times and learned data keep using the device itself.
+        const names = Upower.nameMap(Plasmoid.configuration.deviceNames)
+        for (const d of out) if (names[d.id]) { d.origName = d.name; d.name = names[d.id] }
         inferStates(out)
+        noteNewDevices(out)
         try { trackCharging(out, Date.now()) }
         catch (e) { console.warn("Battery Plus: tracking error:", e, e.stack) }   // never block the display
         flushSql()
         devices = out
         writeReadme()
+    }
+
+    // "Show devices when they connect": a device that connects (new or known) is ticked.
+    // Devices already connected when the widget starts count as connecting too.
+    // Unticking hides a device until it disconnects (or Plasma restarts).
+    property var presentIds: null          // device IDs in the previous check (null = not started)
+    function noteNewDevices(list) {
+        const cfg = Plasmoid.configuration
+        const ids = list.map(d => d.id)
+        const prev = presentIds
+        presentIds = ids
+        if (!cfg.autoAddDevices) return
+        const sel = cfg.selectedDevices.slice()
+        const connected = prev === null ? ids : ids.filter(id => prev.indexOf(id) === -1)
+        for (const id of connected) if (sel.indexOf(id) === -1) sel.push(id)
+        if (sel.length !== cfg.selectedDevices.length) cfg.selectedDevices = sel
     }
 
     // ---------- charging speed / time to full ----------
@@ -375,7 +426,7 @@ PlasmoidItem {
                     tr.lastP = d.percent
                     if (tr.started) writeLast("charge", key, d.percent, tr.lastChange, 0)
                     const measured = Charge.measuredRate(tr.steps)
-                    tr.plan = d.percent >= 100 ? null : Charge.plan(d.percent, cv.med, measured || Charge.profileRate(d.name))
+                    tr.plan = d.percent >= 100 ? null : Charge.plan(d.percent, cv.med, measured || Charge.profileRate(d.baseName || d.name))
                     tr.estimated = measured <= 0 && Charge.known(cv.med) === 0
                     tr.minPerPct = tr.plan ? tr.plan.current : 0
                 }
@@ -436,7 +487,7 @@ PlasmoidItem {
                     let measured = Charge.dischargeRate(tr.steps)
                     if (!measured && tr.session.length)                 // undecided: use the timed drops so far
                         measured = tr.session.reduce((a2, o) => a2 + o.v, 0) / tr.session.length
-                    tr.plan = Charge.planDown(d.percent, med, measured || Charge.dischargeProfileRate(d.name))
+                    tr.plan = Charge.planDown(d.percent, med, measured || Charge.dischargeProfileRate(d.baseName || d.name))
                     // "~" = not from this device's own measurements yet
                     tr.estimated = measured <= 0 && (!useCurve || Charge.known(useCurve.med) === 0)
                     tr.setLabel = !rechargeable[key] && Object.keys(setsFor(key)).length > 1 && useSet >= 0 ? i18n("battery set %1", useSet + 1) : ""
@@ -613,11 +664,23 @@ PlasmoidItem {
                                     : (sideBySide ? Math.max(iconPx, textH) + sm * 4 : iconPx + textH + sm * 4)
         readonly property real spacingPx: listMode ? Kirigami.Units.smallSpacing : Kirigami.Units.largeSpacing
         readonly property real stackW: count * tileW + (count - 1) * spacingPx + gu
+        // width of one tile for a given text width (same formula as tileW)
+        function tileWFor(tw) { return sideBySide ? iconPx + tw + sm * 6 : Math.max(iconPx, tw) + sm * 4 }
+        // grid / horizontal: each column only as wide as its own widest text
+        readonly property real colsW: {
+            const ws = tileGrid.colTextWs; let w = 0
+            for (let c = 0; c < ws.length; c++) w += tileWFor(ws[c])
+            return w + Math.max(0, ws.length - 1) * spacingPx
+        }
         readonly property real stackH: headerH + count * tileH + (count - 1) * spacingPx + gu
 
         // fixed size: one tile across, one tile per device in the stacking direction
-        readonly property real fullW: root.horizontal ? stackW : tileW + gu
-        readonly property real fullH: root.horizontal ? headerH + tileH + gu : stackH
+        // (grid: gridCols tiles across, gridRows down; list mode is always a list)
+        readonly property bool gridLayout: root.grid && !listMode
+        readonly property real fullW: gridLayout || (root.horizontal && !listMode) ? colsW + gu
+                                    : root.horizontal ? stackW : tileW + gu
+        readonly property real fullH: gridLayout ? headerH + root.gridRows * tileH + (root.gridRows - 1) * spacingPx + gu
+                                    : root.horizontal ? headerH + tileH + gu : stackH
 
         HoverHandler { id: hover }
 
@@ -694,14 +757,26 @@ PlasmoidItem {
         GridLayout {
             visible: !Plasmoid.configuration.listMode && root.devices.length > 0
             anchors { fill: parent; topMargin: topBar.y + topBar.height + Kirigami.Units.smallSpacing; margins: Kirigami.Units.smallSpacing }
-            flow: root.horizontal ? GridLayout.LeftToRight : GridLayout.TopToBottom
-            columns: root.horizontal ? Math.max(1, root.shown.length) : 1
-            rows: root.horizontal ? 1 : Math.max(1, root.shown.length)
+            flow: root.horizontal || root.grid ? GridLayout.LeftToRight : GridLayout.TopToBottom
+            columns: root.grid ? root.gridCols : root.horizontal ? Math.max(1, root.shown.length) : 1
+            rows: root.grid ? root.gridRows : root.horizontal ? 1 : Math.max(1, root.shown.length)
             rowSpacing: Kirigami.Units.largeSpacing
             columnSpacing: Kirigami.Units.largeSpacing
             id: tileGrid
             // shared text size so all icons line up on their centres
             readonly property real maxTextW: { let m = 0; for (let i = 0; i < tiles.count; i++) { const t = tiles.itemAt(i); if (t) m = Math.max(m, t.ownTextW) } return m }
+            // text width shared per column (icons in one column still line up), so a column
+            // of short names isn't as wide as the longest name elsewhere in the widget
+            readonly property int nCols: columns
+            function colOf(i) { return root.grid ? i % root.gridCols : root.horizontal ? i : 0 }
+            readonly property var colTextWs: {
+                const a = []; for (let c = 0; c < nCols; c++) a.push(0)
+                for (let i = 0; i < tiles.count; i++) {
+                    const t = tiles.itemAt(i), c = colOf(i)
+                    if (t && c < a.length) a[c] = Math.max(a[c], t.ownTextW)
+                }
+                return a
+            }
             readonly property real maxTextH: { let m = 0; for (let i = 0; i < tiles.count; i++) { const t = tiles.itemAt(i); if (t) m = Math.max(m, t.ownTextH) } return m }
             Repeater {
                 id: tiles
@@ -712,7 +787,8 @@ PlasmoidItem {
                     device: modelData
                     iconName: root.iconFor(modelData)
                     pctText: root.pctText(modelData)
-                    sharedTextW: tileGrid.maxTextW
+                    sharedTextW: tileGrid.colTextWs[tileGrid.colOf(index)] || 0
+                    Layout.preferredWidth: inner.tileWFor(sharedTextW)
                     sharedTextH: tileGrid.maxTextH
                     stateText: root.stateText(modelData, true)
                 }

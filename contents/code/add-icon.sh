@@ -9,6 +9,17 @@ command -v ffmpeg >/dev/null 2>&1 || { echo "ERROR: ffmpeg is not installed"; ex
 base="${out%.*}"
 mkdir -p "$(dirname "$out")"
 
+# AVIF keeps its transparency in a separate stream, which the crop detection below
+# can't see. Convert it to a temporary PNG first (ffmpeg merges the alpha there).
+case "$in" in
+    *.[Aa][Vv][Ii][Ff])
+        tmp=$(mktemp --suffix=.png) || { echo "ERROR: could not create a temporary file"; exit 1; }
+        trap 'rm -f "$tmp"' EXIT
+        ffmpeg -hide_banner -loglevel error -y -i "$in" -frames:v 1 "$tmp" \
+            || { echo "ERROR: ffmpeg could not read the AVIF image (needs AV1 support, e.g. dav1d)"; exit 1; }
+        in="$tmp" ;;
+esac
+
 # bounding box of non-transparent pixels (empty if the image has no transparency)
 crop=$(ffmpeg -hide_banner -i "$in" -vf 'alphaextract,bbox=min_val=0' -f null - 2>&1 \
        | grep -oE 'crop=[0-9:]+' | head -1 | cut -d= -f2)

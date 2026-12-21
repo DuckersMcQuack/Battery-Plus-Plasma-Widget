@@ -8,6 +8,8 @@
 | [charge-js.md](charge-js.md) | Charge/discharge estimator |
 | [add-icon-sh.md](add-icon-sh.md) | Icon cropper (ffmpeg) |
 | [rgb-live-py.md](rgb-live-py.md) | Animated RGB icon generator |
+| [thumbs-sh.md](thumbs-sh.md) | Thumbnail cache for custom icons |
+| [tests/test_thumbs.md](tests/test_thumbs.md) | Thumbnail cache tests |
 | [tests/test_js.md](tests/test_js.md) | JS unit tests |
 | [research.md](research.md) | Research log |
 

@@ -17,7 +17,7 @@ function load(name, exportsList) {
 const C = load("charge.js", ["mult", "FULL_UNITS", "profileRate", "remaining", "format", "emptyCurve",
     "decode", "encode", "addSample", "median", "learnStep", "learnDrop", "plan", "planDown",
     "etaFromPlan", "closestSet", "MAX_SAMPLES"]);
-const U = load("upower.js", ["parse", "slug", "cleanName", "shq"]);
+const U = load("upower.js", ["parse", "slug", "cleanName", "shq", "nameMap"]);
 
 let passed = 0;
 function test(name, fn) { fn(); passed++; console.log("ok -", name); }
@@ -125,6 +125,15 @@ test("slug / cleanName / shq", () => {
     assert.equal(U.slug("G502 X PLUS"), "g502-x-plus");
     assert.equal(U.cleanName("Sony Interactive Entertainment Wireless Controller", ""), "Wireless Controller");
     assert.equal(U.shq("it's"), "'it'\\''s'");
+});
+
+test("nameMap (rename devices)", () => {
+    const m = U.nameMap(["serial:bc:c7:46:8e:61:94=PS5 controller", "serial:x=a=b", "serial:empty=  ", "broken"]);
+    assert.equal(m["serial:bc:c7:46:8e:61:94"], "PS5 controller");   // IDs with ":" kept whole
+    assert.equal(m["serial:x"], "a=b");                              // split at the first "="
+    assert.equal(m["serial:empty"], undefined);                       // empty name = no rename
+    assert.equal(Object.keys(m).length, 2);
+    assert.deepEqual(U.nameMap(undefined), {});
 });
 
 console.log(`\n${passed} tests passed`);

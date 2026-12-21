@@ -10,12 +10,18 @@
 - `sql()`, `flushSql()`, `rowSql()`, `saveSteps()`, `saveAll()`, `writeLast()`, `savePending()`: queue writes and run them as one `sqlite3` transaction.
 - `trackCharging(list, now)`, `resumeTrack()`, `decideSet()`, `guessSet()`: time each % step and pick the battery set.
 - `chargeInfo(dev)`, `pctText()`, `stateText()`, `iconFor()`: display strings and icons.
+- `noteNewDevices(list)`: called from `parse()`. Compares with `presentIds` (the previous check) and ticks every device that has just connected, when `autoAddDevices` is on. At startup every connected device counts as connecting.
 - `isSelected/isShown/toggle(id)`: device selection. `shown` (property) = selected devices sorted alphabetically by name, or the first device when nothing is selected.
 ## Data flow
 upower + sysfs → devices → UI. % changes → curves → SQLite `~/.local/share/battery-plus/batteryplus.db`.
 ## Quirks
 DataSource sources are de-duplicated by command string, so writes append `#timestamp` to make every command unique.
 ## Change history
+- 2026-12-21 (v1.53): custom device names applied in `parse()` (`d.name`, `d.origName`). Rated-time lookups use `d.baseName`.
+- 2026-12-21 (v1.53): per-column text width (`colTextWs`, `colOf()`, `tileWFor()`, `colsW`), so grid and horizontal columns are only as wide as their own longest name.
+- 2026-12-21 (v1.53): icon thumbnails: `iconRes`, `thumbScript`, `lsCmd` runs thumbs.sh and lists top-level, original/ and <size>/ files, and `customIconFor()` prefers <size>/<name>.png, then original/, then the top folder. README.txt explains the folders.
+- 2026-12-21 (v1.53): grid arrangement: `grid`, `gridCols`, `gridRows`, tileGrid columns/rows, auto size `fullW/fullH` from the grid.
+- 2026-12-21 (v1.53): `noteNewDevices()`: devices are shown when they connect (new or known).
 - 2026-12-20 (v1.52): title label "Battery Plus" in topBar after pickBtn, shown when `showTitle` is on.
 - 2026-12-19 (v1.51): new `rechargeable` table and property. `decideSet()` skips matching for rechargeable devices, the swap reset keeps their set, and the set label is hidden for them. A device is marked the first time it reports Charging itself (`!stateInferred`).
 - 2026-12-18 (v1.48): `shown` is sorted alphabetically by name (replaces the v1.47 selection-order sort).

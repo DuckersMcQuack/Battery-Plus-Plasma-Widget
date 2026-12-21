@@ -16,8 +16,8 @@ metadata.json          plugin metadata (id, version, license)
 contents/config/       main.xml (settings schema), config.qml (settings pages)
 contents/ui/           QML: main.qml, DeviceTile, DeviceIcon, BatteryGauge, configGeneral, AddIconWindow
 contents/icons/        battery-plus.png (widget icon)
-contents/code/         upower.js, charge.js, add-icon.sh, rgb-live.py
-.test/                 test_js.mjs (node unit tests)
+contents/code/         upower.js, charge.js, add-icon.sh, rgb-live.py, thumbs.sh
+.test/                 test_js.mjs (node unit tests), test_thumbs.sh (thumbnail cache)
 docs/                  per-module docs, tests/, licenses/
 LICENSE                GPL-3.0-or-later
 pictures/              README screenshots (widget.png, add-widgets.png)
@@ -27,7 +27,8 @@ pictures/              README screenshots (widget.png, add-widgets.png)
 - `contents/ui/main.qml`: the widget entry point (loaded by Plasma).
 - `contents/code/add-icon.sh <in> <out.png>`: the Add-icon dialog calls this to crop an image to its visible area.
 - `contents/code/rgb-live.py <in> <out.webp> [height]`: the Add-icon dialog calls this when "Live RGB" is ticked. It can also be run by hand.
-- `node .test/test_js.mjs`: runs the unit tests.
+- `contents/code/thumbs.sh <icon dir> <size>`: thumbnail cache, run by main.qml with each icon check.
+- `node .test/test_js.mjs`, `sh .test/test_thumbs.sh`: tests.
 
 ## Script Relationships
 - main.qml and configGeneral.qml import `upower.js` (device parsing, slug/shq helpers). main.qml also imports `charge.js` (estimates).
@@ -37,13 +38,13 @@ pictures/              README screenshots (widget.png, add-widgets.png)
 
 ## Key Functions
 See [docs/](docs/index.md) for full lists. Highlights:
-- upower.js: `parse(text, overrides, laptopLabel)`, `cleanName()`, `slug()`, `shq()`
+- upower.js: `parse(text, overrides, laptopLabel)`, `nameMap()`, `cleanName()`, `slug()`, `shq()`
 - charge.js: `mult()`, `learnStep()`, `learnDrop()`, `plan()`, `planDown()`, `etaFromPlan()`, `closestSet()`, `format()`
 - main.qml: `parse()`, `trackCharging()`, `chargeInfo()`, `decideSet()`, `flushSql()`, `writeReadme()`, `customIconFor()`
 
 ## Configuration
 - Widget settings: `contents/config/main.xml` (group General: selectedDevices, listMode, orientation, icon/font/gauge options, typeOverrides, time display, detectBatterySets, …)
-- Data dir: `~/.local/share/battery-plus/` (`batteryplus.db` SQLite with the curves, profiles, last, pending and rechargeable tables; `icons/`, with a generated README.txt)
+- Data dir: `~/.local/share/battery-plus/` (`batteryplus.db` SQLite with the curves, profiles, last, pending and rechargeable tables; `icons/` with original/ (full resolution), <size>/ thumbnail folders and a generated README.txt)
 - No env vars and no secrets.
 
 ## Commands Reference
@@ -52,11 +53,11 @@ kpackagetool6 -t Plasma/Applet -i .        # install
 kpackagetool6 -t Plasma/Applet -u .        # update after edits
 plasmawindowed org.kde.plasma.batteryplus  # run in a window (QML errors print here)
 zip -r ../battery-plus.plasmoid metadata.json contents LICENSE README.md  # package
-node .test/test_js.mjs                     # tests
+node .test/test_js.mjs && sh .test/test_thumbs.sh   # tests
 ```
 
 ## Menu / UI Order
-Full view top bar: device picker button, then the "Battery Plus" title (optional), with ⚙ on the right. Compact view: device tiles (icon, name, %). Hover opens the device picker dropdown, and ⚙ toggles list mode. Settings page (General): device selection and type overrides, layout (orientation, % position, size), icons (generic/custom, open folder, Add custom icon…), fonts, gauge, time to full/left, battery sets, curve reset.
+Full view top bar: device picker button, then the "Battery Plus" title (optional), with ⚙ on the right. Compact view: device tiles (icon, name, %). Hover opens the device picker dropdown, and ⚙ toggles list mode. Settings page (General): New devices (auto-show), Show: (title, names, icons, % , gauge), device selection, Rename devices…, type overrides, layout (arrange: vertical / horizontal / grid, % position, size), icons (generic/custom, open folder, Add custom icon…), fonts, gauge, time to full/left, battery sets, curve reset.
 
 ## License & Dependency Summary
 Project: GPL-3.0-or-later. Runtime deps (system tools, not bundled): Plasma/Qt (LGPL/GPL), upower (GPL-2.0+), sqlite3 (public domain), ffmpeg (LGPL-2.1+/GPL), numpy/scipy/pillow/scikit-image (BSD/MIT-CMU). All are GPL-3.0 compatible. The full breakdown is in `.licenses-used.md` (not committed). No borrowed code was found.
@@ -67,6 +68,7 @@ Project: GPL-3.0-or-later. Runtime deps (system tools, not bundled): Plasma/Qt (
 - The JS libraries are covered by unit tests
 
 ## What Doesn't / Known Issues
+- Don't put a Repeater directly in Kirigami.FormLayout for lists that change while the page is open: the form appends late items at the end. Wrap them in one ColumnLayout.
 - QML files have no automated tests (they need a Plasma runtime). Test them by hand with `plasmawindowed`.
 - Charge profiles exist only for Sony WH-1000XM5/6 and G502 X.
 - The `chargeCurves` config entry is legacy (1.19–1.20). It is kept only for migration.
@@ -75,6 +77,14 @@ Project: GPL-3.0-or-later. Runtime deps (system tools, not bundled): Plasma/Qt (
 upower CLI (device data), `/sys/class/power_supply/*/status`, sqlite3 CLI, ffmpeg, Python scientific stack.
 
 ## Recent Changes
+- 2026-12-21 (v1.53): Fix: the DualSense rename field appeared under "Device types". Cause: Kirigami.FormLayout puts items a Repeater creates later at the end of the form, and the DualSense (last device, and/or reconnecting) landed after the type combos. The rename fields and the type combos are now each one ColumnLayout of RowLayouts (label + field). The rename list uses `namesWhenOpened` (a snapshot taken on open), so typing doesn't rebuild it. Verified with a qml6 offscreen harness that dumps item positions (scratchpad).
+- 2026-12-21 (v1.53): Fix: the DualSense was missing from Rename devices / Device types. Cause: the settings page read `upower` only once when opened, and a sleeping or reconnecting controller isn't listed then. The page now re-reads every 5 s (Timer → `lister`) and only replaces `foundDevices` when the device set changes, so fields keep the cursor. The rename list (`renameList`) also shows renamed devices that are not connected.
+- 2026-12-21 (v1.53): "Rename devices…" button (settings, Device names section) shows a name field per connected device. Stored in `deviceNames` as "<device id>=<name>", parsed by `Upower.nameMap()`. main.qml `parse()` replaces `d.name` (keeps `d.origName`). Icon lookup and rated times use `d.baseName`, so renaming doesn't break custom icons, rated estimates or learned curves (keyed by id). The widget size follows the label widths, so it adjusts to new names. Sorting uses the new name.
+- 2026-12-21 (v1.53): Fix: wasted space right of short device names in grid and horizontal layouts. Cause: every tile reserved the widest text in the whole widget (`tileGrid.maxTextW`). Text width is now shared per column (`tileGrid.colTextWs`, `colOf(i)`), each tile's `Layout.preferredWidth` = `inner.tileWFor(column text width)`, and the auto width `inner.colsW` = sum of the column widths. Vertical mode (one column) is unchanged.
+- 2026-12-21 (v1.53): Icon thumbnail cache. The cropper (and Live RGB) save full resolution in icons/original/. New contents/code/thumbs.sh builds icons/<size>/<name>.png (fit inside, never enlarged, rebuilt when the source is newer, stale ones removed). New setting `iconResolution` (0 = Original, 64…8192, default 512) as an "Icon resolution" dropdown under "Use custom images". Size folders are created only on Apply (`applyIconResolution()` → thumbs.sh --apply, which removes other size folders and rebuilds). Routine checks only update an existing folder. Images already within the size get no copy, so the original is used (8192 only thumbnails images larger than 8192). `customIconFor()` looks in <size>/ → original/ → top folder. Hand-placed top-level images keep working. Test: .test/test_thumbs.sh.
+- 2026-12-21 (v1.53): "Arrange devices" has a third option, Grid (`orientation` = 2). Columns = ceil(sqrt(n)) (at most n), rows = ceil(n / columns), filled row by row: 2 devices give 2x1, 3-4 give 2x2, 5-6 give 3x2, 7-9 give 3x3, 10-12 give 4x3. `root.grid/gridCols/gridRows`, and inner.fullW/fullH size the widget to the grid. List mode stays a vertical list.
+- 2026-12-21 (v1.53): New setting "New devices: Show automatically when they connect" (`autoAddDevices`, default on). Every device that connects (it wasn't in the previous upower check), new or known, is added to `selectedDevices`. An unticked device stays hidden until it disconnects and shows again on its next connect. Devices already connected when the widget starts count as connecting too (so a device connected before login/restart is shown). Unticking lasts until disconnect or Plasma restart. An earlier "keep selection at startup" rule hid a DualSense that was connected before a restart, so it was removed. `noteNewDevices()` in main.qml with in-memory `presentIds`. A first version (tick only never-seen devices via `knownDevices`/`hasHistory`) was replaced at the user's request.
+- 2026-12-21 (v1.53): The Add custom icon cropper accepts AVIF. FFmpeg 9 exposes AVIF alpha as a separate stream, so `alphaextract,bbox` failed and the image went uncropped. add-icon.sh now converts .avif/.AVIF to a temp PNG first (mktemp, removed by trap) and then crops as usual. Tested: transparent AVIF crops correctly, uppercase extension, PNG unchanged, broken file gives an error, no temp files left.
 - 2026-12-20 (v1.52): "Battery Plus" title label in the widget's top bar, right after the device picker. New setting `showTitle` (default true), with a checkbox under Show: in settings.
 - 2026-12-20 (v1.52): Added a logo. The widget icon is contents/icons/battery-plus.png (256 px, cropped from the user's battery.png), and metadata.json has `"Icon": "/icons/battery-plus.png"`. The leading slash is needed: Plasma 6 resolves it relative to contents/ (it doesn't show in plasmoidviewer or on the About page, KDE bug 510308). The README logo is pictures/logo.png. Widget name changed to "Battery-Plus".
 - 2026-12-20: Renamed the GitHub repo again, to DuckersMcQuack/Battery-Plus-Plasma-Widget (older names redirect). Updated the remote and README links.

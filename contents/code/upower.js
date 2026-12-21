@@ -113,6 +113,17 @@ function parse(text, overrides, laptopLabel) {
     return out
 }
 
+// "Rename devices" entries: ["<device id>=<name>", ...] -> { id: name }
+// (split at the first "=", so a name may contain "=")
+function nameMap(list) {
+    var m = {}
+    for (var i = 0; i < (list || []).length; i++) {
+        var e = String(list[i]), k = e.indexOf("=")
+        if (k > 0 && e.slice(k + 1).trim()) m[e.slice(0, k)] = e.slice(k + 1).trim()
+    }
+    return m
+}
+
 // file-name form of a device name: "G502 X PLUS" -> "g502-x-plus"
 function slug(t) { return String(t).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") }
 function shq(t) { return "'" + String(t).replace(/'/g, "'\\''") + "'" }
