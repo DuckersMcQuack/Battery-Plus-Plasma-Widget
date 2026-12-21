@@ -7,6 +7,7 @@
 - **config/main.xml**: kcfg schema for every setting. **config/config.qml**: registers the General page.
 **How to run:** they are loaded by main.qml or the Plasma config dialog. There are no automated tests.
 ## Change history
+- 2026-12-21 (v1.54): rename TextField is filled once instead of bound, so spaces can be typed.
 - 2026-12-21 (v1.53): rename fields and Device types are self-contained ColumnLayouts (not Repeaters directly in FormLayout, which appended late items at the end). `namesWhenOpened` snapshot.
 - 2026-12-21 (v1.53): configGeneral refreshes `foundDevices` every 5 s (only on change). `renameList` adds renamed devices that aren't connected, labelled "(not connected)".
 - 2026-12-21 (v1.53): `deviceNames` (main.xml). configGeneral has a "Device names" section, a Rename devices… / Done renaming button and a TextField per device (`nameFor()`, `setName()`). Empty means the device's own name.

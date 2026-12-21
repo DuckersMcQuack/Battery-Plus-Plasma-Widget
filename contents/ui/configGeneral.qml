@@ -343,7 +343,9 @@ KCM.SimpleKCM {
                         opacity: modelData.connected ? 1 : 0.6
                     }
                     QQC2.TextField {
-                        text: page.nameFor(modelData.id)
+                        // filled once, not bound: a binding would re-read the saved (trimmed)
+                        // name on every key press and eat the space just typed
+                        Component.onCompleted: text = page.nameFor(modelData.id)
                         placeholderText: modelData.name
                         Layout.preferredWidth: Kirigami.Units.gridUnit * 14
                         onTextEdited: page.setName(modelData.id, text)
