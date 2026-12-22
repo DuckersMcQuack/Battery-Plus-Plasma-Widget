@@ -23,6 +23,7 @@ KCM.SimpleKCM {
     property alias cfg_showChargeSpeed: speedCheck.checked
     property var cfg_chargeCurves: []
     property alias cfg_showTimeLeft: leftCheck.checked
+    property alias cfg_adaptToUsage: usageCheck.checked
     property alias cfg_estimateSteps: stepsCheck.checked
     property alias cfg_detectBatterySets: setsCheck.checked
     property alias cfg_timeFormat: timeFormatBox.currentIndex
@@ -179,6 +180,13 @@ KCM.SimpleKCM {
             text: i18n("Learns from how you use your devices: every drop in % is timed and added, so partial use fills it in over time. Tip: using a device from 100% until it is nearly empty once fills in the whole curve right away.")
             opacity: 0.7; font: Kirigami.Theme.smallFont; wrapMode: Text.WordWrap
             Layout.maximumWidth: Kirigami.Units.gridUnit * 20
+        }
+        QQC2.CheckBox {
+            id: usageCheck
+            enabled: leftCheck.checked
+            text: i18n("Adjust time left to current usage")
+            QQC2.ToolTip.visible: hovered
+            QQC2.ToolTip.text: i18n("Compares each drop with the learned curve. Heavy use (gaming with rumble, loud music) shortens the time left, light use lengthens it, like a laptop's battery estimate. Shown as \"usage ×1.5\" (1.5 times the usual drain). Resets when the device disconnects or charges.")
         }
         QQC2.CheckBox {
             id: setsCheck

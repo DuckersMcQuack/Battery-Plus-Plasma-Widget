@@ -37,6 +37,8 @@
     <entry name="typeOverrides" type="StringList"><default></default></entry>
     <entry name="showTimeToFull" type="Bool"><default>true</default></entry>
     <entry name="showTimeLeft" type="Bool"><default>true</default></entry>
+    <!-- scale the time left by how fast the current session drains compared with the learned curve -->
+    <entry name="adaptToUsage" type="Bool"><default>true</default></entry>
     <!-- devices detected to report in steps (100, 90, 80 ...): estimate the 1% levels in between -->
     <entry name="estimateSteps" type="Bool"><default>true</default></entry>
     <!-- 0 auto, 1 hours+minutes, 2 hours, 3 days+hours -->

@@ -22,6 +22,8 @@ charging and discharging.
   one, or starts a new set.
 - Devices that only report every 10% or 5% (many Bluetooth headphones, the DualSense) can show every 1%:
   the levels in between are estimated from the learned curve and shown with "~".
+- The time left follows how you use the device right now: heavy use (gaming with rumble,
+  loud music) shortens it and light use lengthens it, like a laptop's battery estimate.
 - Works with any device that reports a percentage. Devices that only report a
   rough level (low/normal/full) are shown but can't be timed.
 

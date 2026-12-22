@@ -19,6 +19,7 @@
 - `interpolateUp(p, step, med, rate, elapsed)`: estimated % while charging (taper model), at most p + step - 1 and never 100.
 
 ## Change history
+- 2026-12-22 (v1.56): `loadRatio`, `nextLoad`, `scalePlan` for usage scaling of the time left.
 - 2026-12-22: `plausible(med, perPct)`: rejects timings above 8x the median of all learned steps (needs 3+).
 - 2026-12-22: `walkDown(p, step, med, rate, elapsed)` → {q, e}, floor 1%; returns p unchanged when p - step < 0 (lowest level, e.g. DualSense 5%); interpolateDown wraps it.
 - 2026-12-21 (v1.55): addSample outlier guard; detectStep uses connected drops (a reconnect drop no longer makes a step device).

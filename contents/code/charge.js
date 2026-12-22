@@ -208,6 +208,29 @@ function planDown(p, med, fallbackRate) {
     return { current: cur, after: after }
 }
 
+// ---------------- usage (load) scaling ----------------
+// The learned curve is the device's normal drain. During a session, each timed drop is compared with
+// what the curve expected for the same steps: ratio = actual / expected (0.5 = draining twice as fast,
+// e.g. gaming with rumble or loud music). The remaining time is multiplied by the smoothed ratio,
+// like a laptop's or Steam Deck's "time left" following the current load.
+function loadRatio(med, rate, pLow, pHigh, minutes) {
+    var exp = 0
+    for (var q = pLow; q < pHigh; q++) {
+        var t = med[q] > 0 ? med[q] : rate
+        if (!(t > 0)) return 0
+        exp += t
+    }
+    if (exp <= 0 || minutes <= 0) return 0
+    return Math.min(4, Math.max(0.25, minutes / exp))
+}
+// smoothed (geometric mean of the old factor and the new ratio), so one odd drop doesn't swing it
+function nextLoad(prev, ratio) {
+    if (!(ratio > 0)) return prev > 0 ? prev : 1
+    if (!(prev > 0)) return ratio
+    return Math.sqrt(prev * ratio)
+}
+function scalePlan(pl, f) { return pl ? { current: pl.current * f, after: pl.after * f } : pl }
+
 // ---------------- battery sets (several discharge curves per device) ----------------
 // Devices with replaceable batteries (e.g. AA in Xbox controllers) drain very
 // differently depending on the cells. Each discharge session collects its first

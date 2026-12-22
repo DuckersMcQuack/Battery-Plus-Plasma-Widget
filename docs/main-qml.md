@@ -17,6 +17,7 @@ upower + sysfs → devices → UI. % changes → curves → SQLite `~/.local/sha
 ## Quirks
 DataSource sources are de-duplicated by command string, so writes append `#timestamp` to make every command unique.
 ## Change history
+- 2026-12-22 (v1.56): `tr.load` per discharge track, applied to leftMin and walkDown when `cfg.adaptToUsage`; `d.usage` adds "usage ×N" to the tooltip.
 - 2026-12-22: `resumeTrack` only on first sighting per session with an unchanged level (`seenThisSession`); learning gated by `Charge.plausible`.
 - 2026-12-21 (v1.55): discharge tracks start timing when the first reading is 100% (not charging). `stepObs` collects % drops between polls under `gapMs` (60 s) apart for `detectStep`, and `cfg.estimateSteps` switches the 1% estimate. An active-time/gap-skipping version was reverted.
 - 2026-12-21 (v1.55): stepped devices: `seenLevels`, `deviceSteps` (steps table), `tr.med`/`tr.rate` saved with each plan, `d.estPercent` → `d.percent` with `percentEstimated`/`reportedPercent`. `pctText()` adds "~". DeviceTile always uses `pctText`.

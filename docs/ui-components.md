@@ -7,6 +7,7 @@
 - **config/main.xml**: kcfg schema for every setting. **config/config.qml**: registers the General page.
 **How to run:** they are loaded by main.qml or the Plasma config dialog. There are no automated tests.
 ## Change history
+- 2026-12-22 (v1.56): "Adjust time left to current usage" checkbox (`adaptToUsage`).
 - 2026-12-21 (v1.55): `estimateSteps` checkbox (main.xml Bool, default true) under "Gauge changes every" (1% / 5% / 10%, unchanged), with a tooltip explaining detection. It replaced a short-lived "Battery percentage" dropdown. DeviceTile's % label uses `pctText` (so "~" shows).
 - 2026-12-21 (v1.54): rename TextField is filled once instead of bound, so spaces can be typed.
 - 2026-12-21 (v1.53): rename fields and Device types are self-contained ColumnLayouts (not Repeaters directly in FormLayout, which appended late items at the end). `namesWhenOpened` snapshot.

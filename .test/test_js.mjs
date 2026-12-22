@@ -16,7 +16,7 @@ function load(name, exportsList) {
 
 const C = load("charge.js", ["mult", "FULL_UNITS", "profileRate", "remaining", "format", "emptyCurve",
     "decode", "encode", "addSample", "median", "learnStep", "learnDrop", "plan", "planDown",
-    "etaFromPlan", "closestSet", "MAX_SAMPLES", "detectStep", "interpolateDown", "interpolateUp", "walkDown", "plausible"]);
+    "etaFromPlan", "closestSet", "MAX_SAMPLES", "detectStep", "interpolateDown", "interpolateUp", "walkDown", "plausible", "loadRatio", "nextLoad", "scalePlan"]);
 const U = load("upower.js", ["parse", "slug", "cleanName", "shq", "nameMap"]);
 
 let passed = 0;
@@ -72,6 +72,17 @@ test("plausible filters idle-time timings", () => {
     [2.81, 2.90, 3.65, 5.30, 12.75].forEach((v, i) => med[10 * i + 5] = v);
     assert.equal(C.plausible(med, 92.52), false);                 // 75 -> 65 while disconnected
     assert.equal(C.plausible(med, 12.75), true);                  // slow but real
+});
+
+test("usage scaling (load factor)", () => {
+    const med = new Array(100).fill(0); for (let q = 0; q < 100; q++) med[q] = 3;   // 3 min per 1% normally
+    assert.equal(C.loadRatio(med, 0, 80, 90, 15), 0.5);           // 10% in 15 min instead of 30: 2x drain
+    assert.equal(C.loadRatio(med, 0, 80, 90, 600), 4);            // capped
+    assert.equal(C.loadRatio(new Array(100).fill(0), 0, 80, 90, 15), 0);   // nothing to compare with
+    assert.equal(C.nextLoad(undefined, 0.5), 0.5);
+    assert.ok(Math.abs(C.nextLoad(0.5, 2) - 1) < 1e-9);          // geometric smoothing
+    assert.equal(C.nextLoad(0.8, 0), 0.8);
+    assert.deepEqual(C.scalePlan({ current: 10, after: 100 }, 0.5), { current: 5, after: 50 });
 });
 
 test("median", () => {

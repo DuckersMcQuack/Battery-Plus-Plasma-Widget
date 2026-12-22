@@ -501,6 +501,9 @@ PlasmoidItem {
                         if (tr.started && minutes < 2880 * (tr.lastP - d.percent)
                                 && Charge.plausible(tr.med || [], minutes / (tr.lastP - d.percent))) {
                             const each = minutes / (tr.lastP - d.percent)
+                            // usage: how this drop compares with the curve (needs a few learned steps)
+                            if (Charge.known(tr.med || []) >= 3)
+                                tr.load = Charge.nextLoad(tr.load, Charge.loadRatio(tr.med, tr.rate || 0, d.percent, tr.lastP, minutes))
                             const newSteps = []; for (let q = d.percent; q < tr.lastP; q++) newSteps.push({ q: q, v: each })
                             const wasUndecided = tr.profile < 0
                             tr.session = tr.session.concat(newSteps)
@@ -541,18 +544,20 @@ PlasmoidItem {
                     tr.setLabel = !rechargeable[key] && Object.keys(setsFor(key)).length > 1 && useSet >= 0 ? i18n("battery set %1", useSet + 1) : ""
                 }
                 const el = tr.started ? (now - tr.lastChange) / 60000 : 0
+                const load = cfg.adaptToUsage && tr.load > 0 ? tr.load : 1     // < 1: heavier use than usual
                 d.leftEstimated = tr.estimated
-                d.leftMin = tr.plan ? Charge.etaFromPlan(tr.plan, el) : -1
+                d.leftMin = tr.plan ? Charge.etaFromPlan(Charge.scalePlan(tr.plan, load), el) : -1
+                d.usage = Math.abs(load - 1) >= 0.15 ? 1 / load : 0
                 d.setLabel = tr.setLabel || ""
                 // between the device's own steps: count down from when this level was reported
                 // (at 100%: from when it was first seen there)
                 if (smooth && d.state !== "Charging" && (tr.started || d.percent >= 100)) {
-                    const w = Charge.walkDown(d.percent, step, tr.med || [], tr.rate || 0, (now - tr.lastChange) / 60000)
+                    const w = Charge.walkDown(d.percent, step, tr.med || [], tr.rate || 0, (now - tr.lastChange) / 60000 / load)
                     d.estPercent = w.q
                     // time left from the shown estimate, so "~3%" and the time agree
                     if (w.q < d.percent) {
                         const pl = Charge.planDown(w.q, tr.med || [], tr.rate || 0)
-                        if (pl) d.leftMin = Charge.etaFromPlan(pl, w.e)
+                        if (pl) d.leftMin = Charge.etaFromPlan(Charge.scalePlan(pl, load), w.e * load)
                     }
                 }
             } else delete td[d.id]
@@ -579,6 +584,7 @@ PlasmoidItem {
                 parts.push((dev.rateMeasured ? "" : "~") + i18n("%1 min/%", dev.minPerPct.toFixed(1)))
         } else if (dev.state === "Discharging" && cfg.showTimeLeft && dev.leftMin >= 0) {
             parts.push((dev.leftEstimated ? "~" : "") + i18n("%1 left", Charge.format(dev.leftMin, cfg.timeFormat)))
+            if (dev.usage) parts.push(i18n("usage ×%1", dev.usage.toFixed(1)))
             if (dev.setLabel) parts.push(dev.setLabel)
         }
         return parts.join(" · ")
