@@ -5,7 +5,7 @@
     "Description": "Battery levels for your laptop and wireless devices",
     "Icon": "/icons/battery-plus.png",
     "Category": "System Information",
-    "Version": "1.54",
+    "Version": "1.55",
     "License": "GPL-3.0-or-later",
     "Authors": [
       {

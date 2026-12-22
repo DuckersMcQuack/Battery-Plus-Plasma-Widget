@@ -123,7 +123,7 @@ Item {
                 id: pctLabel
                 visible: tile.cfg.showPercent
                 level: 2
-                text: !tile.device ? "" : tile.device.levelOnly ? tile.pctText : tile.device.percent + "%"
+                text: !tile.device ? "" : tile.pctText
                 font.family: tile.pctFam || Kirigami.Theme.defaultFont.family
                 font.pointSize: tile.pctSize > 0 ? tile.pctSize : Math.round(Kirigami.Theme.defaultFont.pointSize * 1.3)
             }

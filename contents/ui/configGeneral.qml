@@ -23,6 +23,7 @@ KCM.SimpleKCM {
     property alias cfg_showChargeSpeed: speedCheck.checked
     property var cfg_chargeCurves: []
     property alias cfg_showTimeLeft: leftCheck.checked
+    property alias cfg_estimateSteps: stepsCheck.checked
     property alias cfg_detectBatterySets: setsCheck.checked
     property alias cfg_timeFormat: timeFormatBox.currentIndex
     property string cfg_curveReset
@@ -143,6 +144,12 @@ KCM.SimpleKCM {
             Kirigami.FormData.label: i18n("Gauge changes every:")
             enabled: gaugeCheck.checked
             model: [i18n("1%"), i18n("5%"), i18n("10%")]
+        }
+        QQC2.CheckBox {
+            id: stepsCheck
+            text: i18n("Estimate every 1% for devices that report in 10% or 5% steps")
+            QQC2.ToolTip.visible: hovered
+            QQC2.ToolTip.text: i18n("Some devices (many Bluetooth headphones) only report 100, 90, 80 ... A device counts as one after it has dropped by exactly 10% (or 5%) twice while connected; a big drop while it was disconnected doesn't count. The levels in between are estimated from the learned curve and shown with \"~\".")
         }
         Item { Kirigami.FormData.isSection: true; Kirigami.FormData.label: i18n("Battery time") }
         QQC2.CheckBox {

@@ -20,6 +20,8 @@ charging and discharging.
   controller) can keep several discharge curves. After a battery swap the widget
   compares the first few timed drops with the stored sets and picks the closest
   one, or starts a new set.
+- Devices that only report every 10% or 5% (many Bluetooth headphones, the DualSense) can show every 1%:
+  the levels in between are estimated from the learned curve and shown with "~".
 - Works with any device that reports a percentage. Devices that only report a
   rough level (low/normal/full) are shown but can't be timed.
 

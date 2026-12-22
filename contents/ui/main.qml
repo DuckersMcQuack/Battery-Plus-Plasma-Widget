@@ -46,7 +46,11 @@ PlasmoidItem {
         }
     }
     // upower data + kernel battery status (fallback when upower omits the state)
-    readonly property string upowerCmd: "LC_ALL=C upower --dump; echo '##SYSFS'; "
+    // demoFile (hidden setting, empty by default): read devices from a saved `upower --dump`
+    // instead, for screenshots and testing (e.g. a device charging at 50%)
+    readonly property string upowerCmd: Plasmoid.configuration.demoFile
+        ? "cat " + shq(Plasmoid.configuration.demoFile) + " 2>/dev/null; true"
+        : "LC_ALL=C upower --dump; echo '##SYSFS'; "
         + "for f in /sys/class/power_supply/*/status; do [ -r \"$f\" ] && d=${f%/status} && echo \"${d##*/}=$(cat \"$f\")\"; done 2>/dev/null; true"
     function refresh() {
         exec.connectSource(upowerCmd)
@@ -205,6 +209,7 @@ PlasmoidItem {
     //   profiles(device, kind, profile, last_used)    discharge "battery sets"
     //   last(device, kind, percent, t, profile)       latest registered % change
     //   rechargeable(device)                          seen charging -> one battery, no battery sets
+    //   steps(device, step)                           reports its level in steps of 10 or 5 (%)
     // kind = "charge" (always profile 0) or "discharge" (one profile per battery set)
     readonly property string dataDir: iconDir.replace(/\/icons$/, "")
     readonly property string dbPath: dataDir + "/batteryplus.db"
@@ -214,6 +219,7 @@ PlasmoidItem {
         + "CREATE TABLE IF NOT EXISTS last(device TEXT, kind TEXT, percent INTEGER, t INTEGER, profile INTEGER, PRIMARY KEY(device,kind));"
         + "CREATE TABLE IF NOT EXISTS pending(device TEXT, kind TEXT, samples TEXT, PRIMARY KEY(device,kind));"
         + "CREATE TABLE IF NOT EXISTS rechargeable(device TEXT PRIMARY KEY);"
+        + "CREATE TABLE IF NOT EXISTS steps(device TEXT PRIMARY KEY, step INTEGER);"
     readonly property string oldCurveDir: dataDir + "/curves"
     readonly property string loadCurvesCmd: "command -v sqlite3 >/dev/null || { echo '##NOSQLITE'; exit 0; }; "
         + "mkdir -p " + shq(dataDir) + "; db=" + shq(dbPath) + "; sqlite3 \"$db\" " + shq(schema) + "; "
@@ -222,6 +228,7 @@ PlasmoidItem {
         + "echo '##LAST'; sqlite3 -separator '|' \"$db\" 'SELECT device,kind,percent,t,profile FROM last'; "
         + "echo '##PENDING'; sqlite3 -separator '|' \"$db\" 'SELECT device,kind,samples FROM pending'; "
         + "echo '##RECHARGEABLE'; sqlite3 \"$db\" 'SELECT device FROM rechargeable'; "
+        + "echo '##STEPS'; sqlite3 -separator '|' \"$db\" 'SELECT device,step FROM steps'; "
         + "echo '##FILES'; d=" + shq(oldCurveDir) + "; for f in \"$d\"/charge/*.curve \"$d\"/discharge/*.curve; do [ -f \"$f\" ] && printf '%s|' \"$f\" && cat \"$f\" && echo; done; true"
 
     property bool curvesLoaded: false
@@ -230,6 +237,9 @@ PlasmoidItem {
     // curves.discharge[key]         = { sets: { id: { samples, med, lastUsed } } }
     property var curves: ({ charge: {}, discharge: {} })
     property var lastReadings: ({ charge: {}, discharge: {} })  // kind -> key -> {p, t, profile}
+    property var deviceSteps: ({})                              // key -> 10/5/1: the device's own % step
+    property var seenLevels: ({})                               // key -> distinct levels reported (to detect the step)
+    property var stepObs: ({})                                  // key -> {p, seen, drops}: % drops between connected polls
     property var rechargeable: ({})                             // key -> true: charges itself, so its battery is never swapped
     property var pendingSessions: ({})                          // key -> [{q, v}] drops not yet assigned to a battery set
     property var tracks: ({ charge: {}, discharge: {} })
@@ -273,6 +283,7 @@ PlasmoidItem {
                                                 .filter(o => o.q >= 0 && o.v > 0)
         }
         for (const line of sec("RECHARGEABLE")) rechargeable[line.trim()] = true
+        for (const line of sec("STEPS")) { const [dev, st] = line.split("|"); if (parseInt(st) > 0) deviceSteps[dev] = parseInt(st) }
         for (const line of sec("LAST")) {
             const [dev, kind, p, t, prof] = line.split("|")
             if (lastReadings[kind]) lastReadings[kind][dev] = { p: parseInt(p), t: parseFloat(t), profile: parseInt(prof) }
@@ -333,6 +344,7 @@ PlasmoidItem {
         sql("INSERT INTO last VALUES('" + key + "','" + kind + "'," + p + "," + Math.round(t) + "," + profile
             + ") ON CONFLICT(device,kind) DO UPDATE SET percent=excluded.percent,t=excluded.t,profile=excluded.profile;")
     }
+    readonly property int gapMs: 60000                          // step detection: drops between polls < 1 min apart
     function savePending(key, session) {
         pendingSessions[key] = session
         if (session.length)
@@ -341,9 +353,15 @@ PlasmoidItem {
         else
             sql("DELETE FROM pending WHERE device='" + key + "' AND kind='discharge';")
     }
+    // Timing only runs from one registered % change to the next. It's picked up from the database only
+    // after a Plasma restart (first time the device is seen) and only if the level hasn't changed;
+    // a device that disconnects and comes back starts timing at its next change.
+    property var seenThisSession: ({})
     function resumeTrack(kind, d, tr, now) {
+        const first = !seenThisSession[kind + d.id]
+        seenThisSession[kind + d.id] = true
         const last = lastReadings[kind][curveKey(d.id)]
-        if (!last) return
+        if (!last || !first || last.p !== d.percent) return
         const mins = (now - last.t) / 60000
         const ok = kind === "charge" ? (last.p <= d.percent && mins < 360)
                                      : (last.p >= d.percent && mins < 2880 * Math.max(1, last.p - d.percent))
@@ -402,6 +420,27 @@ PlasmoidItem {
             if (d.levelOnly) { delete tc[d.id]; delete td[d.id]; d.etaMin = -1; d.leftMin = -1; continue }   // levels are too coarse to time
             const key = curveKey(d.id)
             // only a state the device reported itself: a guessed "Charging" (% went up) can be a battery swap
+            // learn the device's own step (e.g. headphones that only report 100, 90, 80 ...)
+            if (curvesLoaded) {
+                const lv = seenLevels[key] || (seenLevels[key] = [])
+                const ob = stepObs[key] || (stepObs[key] = { p: -1, seen: 0, drops: [] })
+                let fresh = false
+                // only a drop between two polls while connected counts (not one over a disconnect)
+                if (ob.p >= 0 && d.percent < ob.p && now - ob.seen <= gapMs) {
+                    ob.drops.push(ob.p - d.percent); if (ob.drops.length > 8) ob.drops.shift(); fresh = true
+                }
+                ob.p = d.percent; ob.seen = now
+                if (lv.indexOf(d.percent) === -1) { lv.push(d.percent); if (lv.length > 12) lv.shift(); fresh = true }
+                if (fresh) {
+                    const st = Charge.detectStep(lv, ob.drops)
+                    if (st > 0 && st !== deviceSteps[key]) {
+                        deviceSteps[key] = st
+                        sql("INSERT INTO steps(device,step) VALUES('" + key + "'," + st + ") ON CONFLICT(device) DO UPDATE SET step=excluded.step;")
+                    }
+                }
+            }
+            const step = deviceSteps[key] || 1
+            const smooth = cfg.estimateSteps && step > 1
             if (d.state === "Charging" && !d.stateInferred && curvesLoaded && !rechargeable[key]) {
                 rechargeable[key] = true
                 sql("INSERT OR IGNORE INTO rechargeable(device) VALUES('" + key + "');")
@@ -415,7 +454,8 @@ PlasmoidItem {
                 if (d.percent !== tr.lastP || tr.needPlan) {      // once per % change, and right after a (re)start
                     tr.needPlan = false
                     if (tr.lastP >= 0 && d.percent > tr.lastP) {
-                        if (tr.started && Charge.learnStep(cv.samples, tr.lastP, d.percent, (now - tr.lastChange) / 60000)) {
+                        if (tr.started && Charge.plausible(cv.med, (now - tr.lastChange) / 60000 / (d.percent - tr.lastP))
+                                && Charge.learnStep(cv.samples, tr.lastP, d.percent, (now - tr.lastChange) / 60000)) {
                             cv.med = Charge.medians(cv.samples)
                             const st = []; for (let q = tr.lastP; q < d.percent; q++) st.push(q)
                             saveSteps("charge", key, 0, st)              // only rows that changed
@@ -427,6 +467,7 @@ PlasmoidItem {
                     if (tr.started) writeLast("charge", key, d.percent, tr.lastChange, 0)
                     const measured = Charge.measuredRate(tr.steps)
                     tr.plan = d.percent >= 100 ? null : Charge.plan(d.percent, cv.med, measured || Charge.profileRate(d.baseName || d.name))
+                    tr.med = cv.med; tr.rate = Charge.medRate(cv.med) || measured || Charge.profileRate(d.baseName || d.name)
                     tr.estimated = measured <= 0 && Charge.known(cv.med) === 0
                     tr.minPerPct = tr.plan ? tr.plan.current : 0
                 }
@@ -436,6 +477,7 @@ PlasmoidItem {
                 d.minPerPct = tr.minPerPct
                 d.holding = d.percent >= 78 && d.percent <= 85 && tr.started && el > 20
                 d.etaMin = d.percent >= 100 ? 0 : d.upowerTtf > 0 ? d.upowerTtf : Charge.etaFromPlan(tr.plan, el)
+                if (smooth && tr.started && d.percent < 100) d.estPercent = Charge.interpolateUp(d.percent, step, tr.med || [], tr.rate || 0, el)
             } else delete tc[d.id]
 
             // ================= discharging (battery sets) =================
@@ -456,7 +498,8 @@ PlasmoidItem {
                         if ((pendingSessions[key] || []).length) savePending(key, [])
                     } else if (tr.lastP >= 0 && d.percent < tr.lastP) {
                         const minutes = (now - tr.lastChange) / 60000
-                        if (tr.started && minutes < 2880 * (tr.lastP - d.percent)) {
+                        if (tr.started && minutes < 2880 * (tr.lastP - d.percent)
+                                && Charge.plausible(tr.med || [], minutes / (tr.lastP - d.percent))) {
                             const each = minutes / (tr.lastP - d.percent)
                             const newSteps = []; for (let q = d.percent; q < tr.lastP; q++) newSteps.push({ q: q, v: each })
                             const wasUndecided = tr.profile < 0
@@ -477,7 +520,11 @@ PlasmoidItem {
                         tr.steps.push({ p: d.percent, t: now }); if (tr.steps.length > 12) tr.steps.shift()
                     }
                     if (tr.lastP >= 0 && d.percent < tr.lastP) { tr.started = true; tr.lastChange = now }
-                    else if (tr.lastP < 0 || d.percent > tr.lastP) tr.lastChange = now
+                    else if (tr.lastP < 0 || d.percent > tr.lastP) {
+                        tr.lastChange = now
+                        // reads 100% when it connects: start timing there, so 100 -> 90 (or 99) is learned too
+                        if (tr.lastP < 0 && d.percent >= 100 && d.state !== "Charging") tr.started = true
+                    }
                     tr.lastP = d.percent
                     if (tr.started) writeLast("discharge", key, d.percent, tr.lastChange, tr.profile)
 
@@ -488,6 +535,7 @@ PlasmoidItem {
                     if (!measured && tr.session.length)                 // undecided: use the timed drops so far
                         measured = tr.session.reduce((a2, o) => a2 + o.v, 0) / tr.session.length
                     tr.plan = Charge.planDown(d.percent, med, measured || Charge.dischargeProfileRate(d.baseName || d.name))
+                    tr.med = med; tr.rate = Charge.avgKnown(med) || measured || Charge.dischargeProfileRate(d.baseName || d.name)
                     // "~" = not from this device's own measurements yet
                     tr.estimated = measured <= 0 && (!useCurve || Charge.known(useCurve.med) === 0)
                     tr.setLabel = !rechargeable[key] && Object.keys(setsFor(key)).length > 1 && useSet >= 0 ? i18n("battery set %1", useSet + 1) : ""
@@ -496,7 +544,22 @@ PlasmoidItem {
                 d.leftEstimated = tr.estimated
                 d.leftMin = tr.plan ? Charge.etaFromPlan(tr.plan, el) : -1
                 d.setLabel = tr.setLabel || ""
+                // between the device's own steps: count down from when this level was reported
+                // (at 100%: from when it was first seen there)
+                if (smooth && d.state !== "Charging" && (tr.started || d.percent >= 100)) {
+                    const w = Charge.walkDown(d.percent, step, tr.med || [], tr.rate || 0, (now - tr.lastChange) / 60000)
+                    d.estPercent = w.q
+                    // time left from the shown estimate, so "~3%" and the time agree
+                    if (w.q < d.percent) {
+                        const pl = Charge.planDown(w.q, tr.med || [], tr.rate || 0)
+                        if (pl) d.leftMin = Charge.etaFromPlan(pl, w.e)
+                    }
+                }
             } else delete td[d.id]
+            // show the estimate; tracking above always used the level the device reported
+            if (d.estPercent !== undefined && d.estPercent !== d.percent) {
+                d.reportedPercent = d.percent; d.percent = d.estPercent; d.percentEstimated = true
+            }
           } catch (e) { console.warn("Battery Plus: tracking error for", d.name, ":", e, e.stack) }
         }
         for (const id in tc) if (!seen[id]) delete tc[id]
@@ -568,7 +631,7 @@ PlasmoidItem {
             const names = { unknown: i18n("No battery info"), critical: i18n("Critical"), low: i18n("Low"), normal: i18n("Normal"), high: i18n("High"), full: i18n("Full") }
             return names[dev.level] || dev.level
         }
-        return dev.percent + "%"
+        return (dev.percentEstimated ? "~" : "") + dev.percent + "%"
     }
     // "Discharging · 21h left", or on two lines for the device tiles
     function stateText(dev, twoLines) {

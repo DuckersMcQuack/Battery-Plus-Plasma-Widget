@@ -16,7 +16,7 @@ function load(name, exportsList) {
 
 const C = load("charge.js", ["mult", "FULL_UNITS", "profileRate", "remaining", "format", "emptyCurve",
     "decode", "encode", "addSample", "median", "learnStep", "learnDrop", "plan", "planDown",
-    "etaFromPlan", "closestSet", "MAX_SAMPLES"]);
+    "etaFromPlan", "closestSet", "MAX_SAMPLES", "detectStep", "interpolateDown", "interpolateUp", "walkDown", "plausible"]);
 const U = load("upower.js", ["parse", "slug", "cleanName", "shq", "nameMap"]);
 
 let passed = 0;
@@ -57,6 +57,23 @@ test("addSample dedups and caps", () => {
     for (let i = 2; i < 20; i++) C.addSample(a, i);
     assert.equal(a.length, C.MAX_SAMPLES);
 });
+test("addSample rejects idle-gap outliers", () => {
+    const a = [];
+    C.addSample(a, 10); C.addSample(a, 12); C.addSample(a, 11);
+    assert.equal(C.addSample(a, 200), false);   // > 4x median (11): sleep gap
+    assert.equal(C.addSample(a, 40), true);     // within 4x: real slower use
+    const b = [5, 6];
+    assert.equal(C.addSample(b, 100), true);    // < 3 samples: no basis yet
+});
+
+test("plausible filters idle-time timings", () => {
+    const med = new Array(100).fill(0);
+    assert.equal(C.plausible(med, 999), true);                    // nothing learned: accept
+    [2.81, 2.90, 3.65, 5.30, 12.75].forEach((v, i) => med[10 * i + 5] = v);
+    assert.equal(C.plausible(med, 92.52), false);                 // 75 -> 65 while disconnected
+    assert.equal(C.plausible(med, 12.75), true);                  // slow but real
+});
+
 test("median", () => {
     assert.equal(C.median([3, 1, 2]), 2);
     assert.equal(C.median([4, 1, 2, 3]), 2.5);
@@ -85,6 +102,40 @@ test("closestSet picks nearest", () => {
     const b = new Array(100).fill(0).map((_, i) => (i < 50 ? 30 : 0));
     const s = [{ q: 40, v: 29 }, { q: 41, v: 31 }, { q: 42, v: 30 }];
     assert.equal(C.closestSet(s, { 1: { med: a }, 2: { med: b } }).id, 2);
+});
+
+test("detectStep", () => {
+    assert.equal(C.detectStep([100], []), 0);                       // not sure yet
+    assert.equal(C.detectStep([100, 90], [10]), 0);                 // one drop isn't enough
+    assert.equal(C.detectStep([100, 90, 80], [10, 10]), 10);
+    assert.equal(C.detectStep([100, 95, 90], [5, 5]), 5);
+    assert.equal(C.detectStep([25, 15, 5], [10, 10]), 10);        // DualSense: 10% steps on the 5s
+    assert.equal(C.detectStep([78], []), 1);                        // in-between value: normal device
+    assert.equal(C.detectStep([100, 90, 87], [10]), 1);
+    // headphones used elsewhere: 100 -> 70 -> 40 over disconnects gives no drops -> not a step device
+    assert.equal(C.detectStep([100, 70, 40], []), 0);
+    assert.equal(C.detectStep([100, 70, 50], [20]), 0);             // a big connected drop proves nothing
+    assert.equal(C.detectStep([90, 80, 70], [10, 1]), 1);           // a 1% drop: normal device
+});
+test("interpolateDown stays within the step", () => {
+    const med = new Array(100).fill(0); for (let q = 80; q < 90; q++) med[q] = 30;   // 30 min per % learned
+    assert.equal(C.interpolateDown(90, 10, med, 0, 0), 90);
+    assert.equal(C.interpolateDown(90, 10, med, 0, 65), 88);      // two steps of 30 min done
+    assert.equal(C.interpolateDown(90, 10, med, 0, 10000), 81);   // never reaches the next real step (80)
+    assert.equal(C.interpolateDown(90, 10, new Array(100).fill(0), 0, 500), 90);   // nothing learned: no guess
+    assert.equal(C.interpolateDown(90, 10, new Array(100).fill(0), 20, 45), 88);   // fallback rate
+    assert.equal(C.interpolateDown(90, 1, med, 0, 10000), 90);    // step 1: nothing to estimate
+    // lowest level with no step below it (DualSense "5%"): shown as reported
+    assert.equal(C.interpolateDown(5, 10, new Array(100).fill(0), 12, 90), 5);
+    assert.equal(C.interpolateDown(10, 10, new Array(100).fill(0), 12, 90), 3);    // 10 -> 0 is a real step: estimated, at least 1%
+    const w = C.walkDown(15, 10, new Array(100).fill(0), 12, 30);  // 2 steps of 12 min, 6 min into the third
+    assert.equal(w.q, 13); assert.ok(Math.abs(w.e - 6) < 1e-9);
+});
+test("interpolateUp uses the charge curve", () => {
+    const med = new Array(100).fill(0); for (let q = 50; q < 60; q++) med[q] = 2;
+    assert.equal(C.interpolateUp(50, 10, med, 0, 5), 52);
+    assert.equal(C.interpolateUp(50, 10, med, 0, 999), 59);
+    assert.equal(C.interpolateUp(95, 10, med, 1, 9999), 99);      // only the device says 100
 });
 
 // ---- upower.js ----
@@ -128,8 +179,8 @@ test("slug / cleanName / shq", () => {
 });
 
 test("nameMap (rename devices)", () => {
-    const m = U.nameMap(["serial:bc:c7:46:8e:61:94=PS5 controller", "serial:x=a=b", "serial:empty=  ", "broken"]);
-    assert.equal(m["serial:bc:c7:46:8e:61:94"], "PS5 controller");   // IDs with ":" kept whole
+    const m = U.nameMap(["serial:aa:bb:cc:dd:ee:ff=PS5 controller", "serial:x=a=b", "serial:empty=  ", "broken"]);
+    assert.equal(m["serial:aa:bb:cc:dd:ee:ff"], "PS5 controller");   // IDs with ":" kept whole
     assert.equal(m["serial:x"], "a=b");                              // split at the first "="
     assert.equal(m["serial:empty"], undefined);                       // empty name = no rename
     assert.equal(Object.keys(m).length, 2);

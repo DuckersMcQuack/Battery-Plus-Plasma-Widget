@@ -75,6 +75,7 @@ function format(min, mode) {
 // doesn't skew it. Each charge fills in whichever steps it passes through:
 // 12->80% one day and 5->90% the next together cover 5->90%.
 var MAX_SAMPLES = 7
+var OUTLIER_FACTOR = 4   // reject a timing above 4x the step median (sleep/idle gaps)
 
 function emptyCurve() { var a = []; for (var i = 0; i < 100; i++) a.push([]); return a }
 
@@ -102,6 +103,13 @@ function addSample(arr, v) {
     v = Math.round(v * 100) / 100
     if (v <= 0) return false
     if (arr.length && Math.abs(arr[arr.length - 1] - v) < 0.005) return false
+    // Outlier guard: a timing far above the usual one for this step is
+    // almost always idle/sleep time that slipped through. Skip it.
+    if (arr.length >= 3) {
+        var s = arr.slice().sort(function (a, b) { return a - b })
+        var m = s[Math.floor(s.length / 2)]
+        if (m > 0 && v > OUTLIER_FACTOR * m) return false
+    }
     arr.push(v)
     if (arr.length > MAX_SAMPLES) arr.shift()
     return true
@@ -124,6 +132,17 @@ function learnStep(curve, p0, p1, minutes) {
     var changed = false
     for (var q2 = p0; q2 < p1 && q2 < 100; q2++) changed = addSample(curve[q2], minutes * mult(q2) / units) || changed
     return changed
+}
+
+// A timing (minutes per 1%) far above the device's usual one, compared with the median over all its
+// learned steps, is idle/off time (e.g. a controller left disconnected while counted), not real drain.
+var IMPLAUSIBLE_FACTOR = 8
+function plausible(med, perPct) {
+    var k = []
+    for (var q = 0; q < med.length; q++) if (med[q] > 0) k.push(med[q])
+    if (k.length < 3) return true                     // too little learned to judge
+    k.sort(function (a, b) { return a - b })
+    return perPct <= IMPLAUSIBLE_FACTOR * k[Math.floor(k.length / 2)]
 }
 
 // steady-part rate implied by the learned steps (min per % before taper), or 0
@@ -220,4 +239,55 @@ function closestSet(session, sets) {
         if (d < best.dist) best = { id: parseInt(id), dist: d }
     }
     return best
+}
+
+// ---------------- devices that report in steps (e.g. 100, 90, 80 ...) ----------------
+// Some devices (many Bluetooth headphones) only send their level every 10% (or 5%).
+// The percentages in between are estimated from the learned per-1% curve.
+
+// step size from the distinct levels a device has reported: 10, 5, 1, or 0 = not sure yet
+function detectStep(values, drops) {
+    // values: distinct levels reported. drops: sizes of the % drops seen between two polls while the
+    // device stayed connected (a drop over a disconnect, e.g. headphones used elsewhere, isn't passed in).
+    var i
+    for (i = 0; i < values.length; i++) if (values[i] % 5 !== 0) return 1   // any in-between value: normal device
+    drops = drops || []
+    var n10 = 0, n5 = 0
+    for (i = 0; i < drops.length; i++) {
+        if (drops[i] < 5 || drops[i] % 5 !== 0) return 1                  // a small drop: normal device
+        if (drops[i] === 10) n10++
+        else if (drops[i] === 5) n5++
+        // a bigger connected drop (20, 30 ...) proves nothing either way
+    }
+    if (n5 >= 2) return 5
+    // any offset: WH-1000XM3 reports 100, 90, 80 ..., the DualSense 45, 35, 25, 15, 5
+    if (n10 >= 2) return 10
+    return 0                                                              // not sure yet
+}
+
+// discharging: reported p%, `elapsed` minutes since it was reported. Walk down the learned
+// per-step times (med[q] = time for (q+1)% -> q%, or `rate` where not learned yet), but never
+// past the device's next real step (p - step + 1).
+function walkDown(p, step, med, rate, elapsed) {
+    // the lowest level with no real step below it (DualSense 5%): no lower step to estimate towards, show it as reported
+    if (p - step < 0) return { q: p, e: elapsed }
+    var q = p, e = elapsed, floor = Math.max(1, p - step + 1)
+    while (q > floor) {
+        var t = med[q - 1] > 0 ? med[q - 1] : rate
+        if (!(t > 0) || e < t) break
+        e -= t; q--
+    }
+    return { q: Math.min(q, p), e: e }   // e = minutes already spent in the step q -> q-1
+}
+function interpolateDown(p, step, med, rate, elapsed) { return walkDown(p, step, med, rate, elapsed).q }
+
+// charging: same upwards, using the charge curve and its taper model (stepTime); never shows 100
+function interpolateUp(p, step, med, rate, elapsed) {
+    var q = p, e = elapsed, ceil = Math.min(99, p + step - 1)   // only the device itself says "full"
+    while (q < ceil) {
+        var t = stepTime(med, q, rate)
+        if (!(t > 0) || e < t) break
+        e -= t; q++
+    }
+    return q
 }
